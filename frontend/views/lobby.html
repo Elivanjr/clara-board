@@ -1,0 +1,112 @@
+    <main id="view-lobby" class="lobby-container hidden">
+      <div class="lobby-header">
+        <h1>Início e Salas de Estudo</h1>
+        <p class="card-desc" style="margin-bottom: 0;">Crie uma sala como administrador ou consulte o código de uma sala
+          existente para solicitar entrada.</p>
+      </div>
+
+      <section class="rules-banner" aria-label="Regras de limites das salas">
+        <div><strong>Limite por usuário:</strong> máximo de <strong>1 sala criada</strong> e <strong>1 sala ativa por
+            vez</strong>.</div>
+        <div><strong>Capacidade máxima:</strong> até <strong>4 participantes</strong> por sala (incluindo o
+          administrador).</div>
+      </section>
+
+      <section id="currentRoomSection" class="card active-room-card hidden" aria-labelledby="currentRoomHeading">
+        <div
+          style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+          <div>
+            <span class="role-badge" id="currentRoomRoleBadge">Administrador</span>
+            <h2 id="currentRoomHeading" class="card-title" style="margin-top:6px;">Sala Ativa</h2>
+          </div>
+          <div>Código: <span class="code-badge" id="currentRoomCode">CL-4829</span></div>
+        </div>
+
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:14px;">
+          Capacidade: <strong style="color:#fff;" id="currentRoomCount">até 4</strong> participantes • <span
+            id="currentRoomAdminLabel"></span>
+        </p>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnOpenActiveRoom">Abrir sala colaborativa</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnLobbyEditRoom">Editar nome da sala</button>
+          <button type="button" class="btn btn-danger hidden" id="btnLobbyDeleteRoom">Excluir sala
+            permanentemente</button>
+          <button type="button" class="btn btn-secondary hidden" id="btnLobbyLeaveRoom">Sair da sala</button>
+        </div>
+      </section>
+
+      <div id="noRoomEmptyState" class="alert alert-info hidden">
+        <span aria-hidden="true">i</span>
+        <span>Você não participa nem administra nenhuma sala no momento. Crie uma nova sala ou informe um código
+          abaixo.</span>
+      </div>
+
+      <div class="lobby-grid">
+        <section class="card" aria-labelledby="createRoomHeading">
+          <h2 id="createRoomHeading" class="card-title">Criar nova sala</h2>
+          <p class="card-desc">Você será o <strong>administrador</strong> da sala e aprovará os pedidos de entrada.</p>
+
+          <form id="formCreateRoom" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="createRoomName">Nome da sala</label>
+              <input class="form-control" type="text" id="createRoomName" maxlength="60"
+                placeholder="Ex.: Cálculo II — Integrais e Séries" />
+              <div class="form-error hidden" id="createRoomErr"></div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btnPrepareCreateRoom">Revisar e criar
+              sala</button>
+          </form>
+
+          <div id="createdRoomResult" class="preview-box hidden" aria-live="polite">
+            <div style="color:#34D399; font-weight:700; margin-bottom:6px;">Sala criada com sucesso</div>
+            <p style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:10px;">
+              Você é o <strong>administrador</strong> desta sala. Compartilhe o código único abaixo:
+            </p>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="code-badge" id="createdRoomCodeDisplay">CL-0000</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCopyCreatedCode">Copiar código</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnEnterCreatedRoom">Entrar na
+                sala</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="joinRoomHeading">
+          <h2 id="joinRoomHeading" class="card-title">Entrar por código</h2>
+          <p class="card-desc">Consulte o nome da sala antes de solicitar entrada ao administrador.</p>
+
+          <form id="formLookupRoom" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="lookupRoomCode">Código da sala</label>
+              <div style="display:flex; gap:8px;">
+                <input class="form-control" type="text" id="lookupRoomCode" placeholder="Ex.: CL-4829"
+                  style="text-transform:uppercase; font-family:monospace;" />
+                <button type="submit" class="btn btn-secondary">Consultar</button>
+              </div>
+              <div class="form-hint">O administrador da sala precisa aprovar sua solicitação de entrada.</div>
+              <div class="form-error hidden" id="lookupRoomErr"></div>
+            </div>
+          </form>
+
+          <div id="lookupPreviewBox" class="preview-box hidden">
+            <div style="font-weight:700; color:#fff;" id="previewRoomName">Nome da Sala</div>
+            <div style="font-size:0.82rem; color:var(--text-secondary); margin:4px 0 10px;">
+              Código: <strong id="previewRoomCode"></strong> • <strong id="previewRoomSlots"></strong>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnRequestJoin">Solicitar entrada</button>
+          </div>
+
+          <div id="joinRequestStatusBox" class="preview-box hidden" aria-live="polite">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+              <strong id="joinStatusTitle">Solicitação pendente</strong>
+              <span class="code-badge" id="joinStatusCode">CL-4829</span>
+            </div>
+            <p id="joinStatusDesc" style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:10px;"></p>
+            <div id="joinSimControls" style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm hidden" id="btnEnterApprovedRoom">Entrar na sala</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
