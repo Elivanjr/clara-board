@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${COMPOSE_POSTGRES_DB:-clara}
+      POSTGRES_USER: ${COMPOSE_POSTGRES_USER:-clara}
+      POSTGRES_PASSWORD: ${COMPOSE_POSTGRES_PASSWORD:-clara_dev}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${COMPOSE_POSTGRES_USER:-clara}:${COMPOSE_POSTGRES_PASSWORD:-clara_dev}@db:5432/${COMPOSE_POSTGRES_DB:-clara}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-secret-change-me}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-30}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"

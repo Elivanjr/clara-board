@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+.venv
+.uv
+.pytest_cache
+__pycache__
+*.py[cod]
+.vscode
+
+.aws
