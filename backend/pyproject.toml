@@ -1,0 +1,24 @@
+[project]
+name = "clara-board"
+version = "0.1.0"
+description = "C.L.A.R.A. collaborative learning application"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115,<0.116",
+    "alembic>=1.14,<2",
+    "PyJWT>=2.10,<3",
+    "pwdlib[argon2]>=0.2,<1",
+    "psycopg[binary]>=3.2,<4",
+    "sqlalchemy>=2,<3",
+    "uvicorn>=0.34,<0.35",
+    "websockets>=13,<16",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<0.29",
+    "pytest>=8,<9",
+]
+
+[tool.uv]
+package = false
