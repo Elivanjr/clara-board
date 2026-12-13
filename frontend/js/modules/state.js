@@ -1,0 +1,32 @@
+export const State = {
+  user: null,
+  room: null,
+  pendingRequest: null,
+  joinPollTimer: null,
+  lookedUpRoom: null,
+  board: {
+    tool: "brush",
+    shapeType: "rect",
+    color: "#18132E",
+    size: 4,
+    undoStack: [],
+    redoStack: [],
+    operations: [],
+    previews: new Map(),
+    activeStrokeId: null,
+    previewSequence: 0,
+    previewPendingPoints: [],
+    lastPreviewAt: 0,
+    socket: null,
+    snapshotReady: false,
+    reconnectTimer: null,
+    reconnectAttempt: 0,
+    refreshTimer: null,
+    presenceRefreshTimer: null,
+    pendingPoints: [],
+    isDrawing: false,
+    startX: 0,
+    startY: 0,
+    snapshot: null
+  }
+};

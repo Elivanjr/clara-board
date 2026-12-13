@@ -1,0 +1,62 @@
+    <main id="view-auth" class="auth-wrapper hidden">
+      <section class="card auth-card" aria-labelledby="authHeading">
+        <h1 id="authHeading" class="card-title">Acesse o C.L.A.R.A.</h1>
+        <p class="card-desc">Entre na sua conta ou realize seu cadastro para criar ou participar de salas de estudo
+          colaborativo.</p>
+
+        <div id="authGlobalAlert" class="alert alert-danger hidden" role="alert">
+          <span aria-hidden="true">!</span>
+          <span id="authGlobalAlertText"></span>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Modo de autenticação">
+          <button type="button" class="auth-tab" role="tab" id="tabLogin" aria-selected="true"
+            aria-controls="panelLogin">Entrar</button>
+          <button type="button" class="auth-tab" role="tab" id="tabRegister" aria-selected="false"
+            aria-controls="panelRegister">Cadastrar</button>
+        </div>
+
+        <form id="panelLogin" role="tabpanel" aria-labelledby="tabLogin" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="loginEmail">E-mail</label>
+            <input class="form-control" type="email" id="loginEmail" autocomplete="email" required
+              placeholder="seu.email@instituicao.edu.br" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Senha</label>
+            <input class="form-control" type="password" id="loginPassword" autocomplete="current-password" required
+              placeholder="Digite sua senha" />
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Entrar no sistema</button>
+        </form>
+
+        <form id="panelRegister" class="hidden" role="tabpanel" aria-labelledby="tabRegister" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="regName">Nome completo</label>
+            <input class="form-control" type="text" id="regName" autocomplete="name" required
+              placeholder="Ex.: Mariana Silva" />
+            <div class="form-error hidden" id="regNameErr"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regEmail">E-mail</label>
+            <input class="form-control" type="email" id="regEmail" autocomplete="email" required
+              placeholder="seu.email@instituicao.edu.br" />
+            <div class="form-error hidden" id="regEmailErr"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Senha</label>
+            <input class="form-control" type="password" id="regPassword" autocomplete="new-password" required
+              placeholder="Mínimo de 8 caracteres" />
+            <div class="form-hint">Mínimo de 8 caracteres. Sua senha nunca é exibida ou registrada.</div>
+            <div class="form-error hidden" id="regPasswordErr"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Criar conta</button>
+        </form>
+
+      </section>
+    </main>
