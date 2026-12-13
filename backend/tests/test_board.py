@@ -1,0 +1,238 @@
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from app.main import app
+
+
+def account(client, label):
+    email = f"{label}.{uuid4().hex}@example.com"
+    client.post("/auth/register", json={"nome": label, "email": email, "senha": "senha-segura-123"}).raise_for_status()
+    token = client.post("/auth/login", json={"email": email, "senha": "senha-segura-123"}).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}, token
+
+
+def room_with_member(client):
+    admin, admin_token = account(client, "board-admin")
+    member, member_token = account(client, "board-member")
+    room = client.post("/rooms", json={"nome": "Sala da lousa"}, headers=admin).json()
+    request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()
+    client.post(
+        f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=true",
+        headers=admin,
+    ).raise_for_status()
+    return room, admin, admin_token, member, member_token
+
+
+def test_board_operations_are_persisted_idempotent_and_scoped_to_room():
+    client = TestClient(app)
+    room, _admin, admin_token, member, member_token = room_with_member(client)
+    operation = {
+        "tool": "brush",
+        "points": [{"x": 0.1, "y": 0.2}, {"x": 0.4, "y": 0.5}],
+        "color": "#123ABC",
+        "size": 5,
+    }
+    client_id = str(uuid4())
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={admin_token}") as admin_socket:
+        assert admin_socket.receive_json() == {"type": "board_snapshot", "operations": []}
+        with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as socket:
+            assert socket.receive_json() == {"type": "board_snapshot", "operations": []}
+            assert admin_socket.receive_json() == {"type": "presence_changed"}
+            envelope = {"type": "operation", "client_id": client_id, "operation": operation}
+            socket.send_json(envelope)
+            first_event = socket.receive_json()
+            assert first_event["type"] == "board_operation"
+            assert first_event["operation"]["operation"] == operation
+            assert admin_socket.receive_json() == first_event
+
+            socket.send_json(envelope)
+            second_event = socket.receive_json()
+            assert second_event == first_event
+            assert admin_socket.receive_json() == first_event
+
+    history = client.get(f"/rooms/{room['id']}/board/operations", headers=member)
+    assert history.status_code == 200
+    assert len(history.json()) == 1
+    assert history.json()[0]["client_id"] == client_id
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as reconnected:
+        snapshot = reconnected.receive_json()
+        assert snapshot["type"] == "board_snapshot"
+        assert [entry["client_id"] for entry in snapshot["operations"]] == [client_id]
+
+    other_admin, _ = account(client, "other-board-admin")
+    other_room = client.post("/rooms", json={"nome": "Outra sala"}, headers=other_admin).json()
+    assert client.get(f"/rooms/{other_room['id']}/board/operations", headers=other_admin).json() == []
+    assert client.get(f"/rooms/{other_room['id']}/board/operations", headers=member).status_code == 403
+
+
+def test_board_previews_are_broadcast_live_and_only_final_operation_is_persisted():
+    client = TestClient(app)
+    room, _admin, admin_token, member, member_token = room_with_member(client)
+    client_id = str(uuid4())
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={admin_token}") as admin_socket:
+        admin_socket.receive_json()
+        with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as member_socket:
+            member_socket.receive_json()
+            admin_socket.receive_json()  # presence_changed
+
+            preview = {
+                "type": "board_preview",
+                "client_id": client_id,
+                "sequence": 0,
+                "operation": {
+                    "tool": "brush",
+                    "points": [{"x": 0.1, "y": 0.2}, {"x": 0.2, "y": 0.3}],
+                    "color": "#123ABC",
+                    "size": 0.01,
+                },
+            }
+            member_socket.send_json(preview)
+            preview_event = member_socket.receive_json()
+            assert preview_event["type"] == "board_preview"
+            assert preview_event["client_id"] == client_id
+            assert preview_event["sequence"] == 0
+            assert preview_event["usuario_id"] > 0
+            assert preview_event["operation"] == preview["operation"]
+            assert admin_socket.receive_json() == preview_event
+            assert client.get(f"/rooms/{room['id']}/board/operations", headers=member).json() == []
+
+            final_operation = {
+                "tool": "brush",
+                "points": [
+                    {"x": 0.1, "y": 0.2},
+                    {"x": 0.2, "y": 0.3},
+                    {"x": 0.4, "y": 0.5},
+                ],
+                "color": "#123ABC",
+                "size": 5,
+            }
+            member_socket.send_json({
+                "type": "operation",
+                "client_id": client_id,
+                "operation": final_operation,
+            })
+            committed = member_socket.receive_json()
+            assert committed["type"] == "board_operation"
+            assert committed["operation"]["operation"] == final_operation
+            assert admin_socket.receive_json() == committed
+
+    history = client.get(f"/rooms/{room['id']}/board/operations", headers=member).json()
+    assert len(history) == 1
+    assert history[0]["client_id"] == client_id
+
+
+def test_board_rejects_invalid_operation_without_persisting_it():
+    client = TestClient(app)
+    room, _admin, _admin_token, member, member_token = room_with_member(client)
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as socket:
+        socket.receive_json()
+        socket.send_json({
+            "type": "board_preview",
+            "client_id": str(uuid4()),
+            "sequence": 0,
+            "operation": {
+                "tool": "brush",
+                "points": [{"x": 2, "y": 0}],
+                "color": "red",
+                "size": 5,
+            },
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {"tool": "brush", "points": [{"x": 2, "y": 0}], "color": "red", "size": 5},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+    assert client.get(f"/rooms/{room['id']}/board/operations", headers=member).json() == []
+
+
+def test_undo_redo_are_limited_to_authors_and_follow_lifo_order():
+    client = TestClient(app)
+    room, _admin, admin_token, _member, member_token = room_with_member(client)
+    operation = {
+        "tool": "brush",
+        "points": [{"x": 0.1, "y": 0.2}, {"x": 0.4, "y": 0.5}],
+        "color": "#123ABC",
+        "size": 5,
+    }
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={admin_token}") as admin_socket:
+        admin_socket.receive_json()
+        with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as member_socket:
+            member_socket.receive_json()
+            admin_socket.receive_json()  # presence_changed
+
+            member_socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": operation})
+            first_drawing = member_socket.receive_json()
+            admin_socket.receive_json()
+            first_id = first_drawing["operation"]["id"]
+            member_socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": operation})
+            second_drawing = member_socket.receive_json()
+            admin_socket.receive_json()
+            second_id = second_drawing["operation"]["id"]
+
+            admin_socket.send_json({
+                "type": "operation",
+                "client_id": str(uuid4()),
+                "operation": {"tool": "history", "action": "undo", "target_id": second_id},
+            })
+            assert admin_socket.receive_json()["type"] == "error"
+
+            member_socket.send_json({
+                "type": "operation",
+                "client_id": str(uuid4()),
+                "operation": {"tool": "history", "action": "undo", "target_id": second_id},
+            })
+            undo_event = member_socket.receive_json()
+            assert undo_event["operation"]["operation"] == {
+                "tool": "history",
+                "action": "undo",
+                "target_id": second_id,
+            }
+            assert admin_socket.receive_json() == undo_event
+
+            member_socket.send_json({
+                "type": "operation",
+                "client_id": str(uuid4()),
+                "operation": {"tool": "history", "action": "undo", "target_id": first_id},
+            })
+            member_socket.receive_json()
+            admin_socket.receive_json()
+
+            member_socket.send_json({
+                "type": "operation",
+                "client_id": str(uuid4()),
+                "operation": {"tool": "history", "action": "redo", "target_id": first_id},
+            })
+            redo_event = member_socket.receive_json()
+            assert redo_event["operation"]["operation"]["action"] == "redo"
+            assert admin_socket.receive_json() == redo_event
+
+            member_socket.send_json({
+                "type": "operation",
+                "client_id": str(uuid4()),
+                "operation": {"tool": "history", "action": "redo", "target_id": second_id},
+            })
+            assert member_socket.receive_json()["operation"]["operation"]["target_id"] == second_id
+            admin_socket.receive_json()
+
+
+def test_board_history_requires_room_membership():
+    client = TestClient(app)
+    room, _admin, _admin_token, _member, _member_token = room_with_member(client)
+    outsider, outsider_token = account(client, "board-outsider")
+
+    assert client.get(f"/rooms/{room['id']}/board/operations", headers=outsider).status_code == 403
+    with pytest.raises(WebSocketDisconnect) as closed:
+        with client.websocket_connect(f"/rooms/{room['id']}/board?token={outsider_token}"):
+            pass
+    assert closed.value.code == 4403

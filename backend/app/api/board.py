@@ -1,0 +1,306 @@
+"""Persistent collaborative whiteboard operations."""
+
+import json
+from typing import Annotated, Literal
+from uuid import UUID
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from app.auth.dependencies import get_current_user, get_db
+from app.auth.jwt import decode_access_token
+from app.database import SessionLocal
+from app.models.board import BoardOperation
+from app.models.room import Participation, Room
+from app.models.user import User
+from app.services.presence import presence
+
+router = APIRouter(prefix="/rooms", tags=["board"])
+HEX_COLOR = r"^#[0-9A-Fa-f]{6}$"
+
+
+class Point(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+
+
+class BrushOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["brush", "eraser"]
+    points: list[Point] = Field(min_length=2, max_length=4096)
+    color: str = Field(pattern=HEX_COLOR)
+    size: float = Field(gt=0, le=64)
+
+
+class ShapeOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["shape"]
+    shape: Literal["rect", "circle", "line", "arrow"]
+    start: Point
+    end: Point
+    color: str = Field(pattern=HEX_COLOR)
+    size: float = Field(gt=0, le=64)
+
+
+class FillOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["fill"]
+    point: Point
+    color: str = Field(pattern=HEX_COLOR)
+
+
+class FlashcardOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["flashcard"]
+    action: Literal["add", "move", "delete"]
+    card_id: str = Field(min_length=1, max_length=64)
+    position: Point
+    title: str | None = Field(default=None, max_length=50)
+    content: str | None = Field(default=None, max_length=160)
+    accent: str = Field(default="#EC4899", pattern=HEX_COLOR)
+
+
+class HistoryOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["history"]
+    action: Literal["undo", "redo"]
+    target_id: int = Field(gt=0)
+
+
+class BrushPreviewOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["brush", "eraser"]
+    points: list[Point] = Field(min_length=1, max_length=256)
+    color: str = Field(pattern=HEX_COLOR)
+    size: float = Field(gt=0, le=64)
+
+
+class ShapePreviewOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["shape"]
+    shape: Literal["rect", "circle", "line", "arrow"]
+    start: Point
+    end: Point
+    color: str = Field(pattern=HEX_COLOR)
+    size: float = Field(gt=0, le=64)
+
+
+BoardOperationInput = Annotated[
+    BrushOperation | ShapeOperation | FillOperation | FlashcardOperation | HistoryOperation,
+    Field(discriminator="tool"),
+]
+
+
+class BoardMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["operation"]
+    client_id: UUID
+    operation: BoardOperationInput
+
+
+BoardPreviewInput = Annotated[
+    BrushPreviewOperation | ShapePreviewOperation,
+    Field(discriminator="tool"),
+]
+
+
+class BoardPreviewMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["board_preview"]
+    client_id: UUID
+    sequence: int = Field(ge=0)
+    operation: BoardPreviewInput
+
+
+def serialize_operation(row: BoardOperation) -> dict:
+    # Converte uma operação persistida para o protocolo da lousa.
+    return {
+        "id": row.id,
+        "client_id": row.client_id,
+        "usuario_id": row.usuario_id,
+        "operation": row.operacao,
+        "created_at": row.criado_em.isoformat(),
+    }
+
+
+@router.get("/{room_id}/board/operations")
+def list_board_operations(
+    room_id: int,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    after: int = Query(default=0, ge=0),
+):
+    # Retorna as operações da lousa a partir de um identificador opcional.
+    room = db.get(Room, room_id)
+    if room is None:
+        raise HTTPException(status_code=404, detail="room not found")
+    member = db.scalar(
+        select(Participation).where(
+            Participation.sala_id == room_id,
+            Participation.usuario_id == user.id,
+        )
+    )
+    if member is None:
+        raise HTTPException(status_code=403, detail="user is not a room participant")
+    rows = db.scalars(
+        select(BoardOperation)
+        .where(BoardOperation.sala_id == room_id, BoardOperation.id > after)
+        .order_by(BoardOperation.id)
+    )
+    return [serialize_operation(row) for row in rows]
+
+
+@router.websocket("/{room_id}/board")
+async def room_board(websocket: WebSocket, room_id: int, token: str):
+    # Sincroniza operações e prévias entre participantes da mesma sala.
+    try:
+        payload = decode_access_token(token)
+        user_id = int(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        await websocket.close(code=4401, reason="invalid authentication credentials")
+        return
+
+    connected = False
+    db = SessionLocal()
+    try:
+        room = db.scalar(select(Room).where(Room.id == room_id).with_for_update())
+        member = db.scalar(
+            select(Participation).where(
+                Participation.sala_id == room_id,
+                Participation.usuario_id == user_id,
+            )
+        )
+        if room is None or member is None:
+            await websocket.close(code=4403, reason="room access denied")
+            return
+        rows = db.scalars(
+            select(BoardOperation)
+            .where(BoardOperation.sala_id == room_id)
+            .order_by(BoardOperation.id)
+        )
+        snapshot = [serialize_operation(row) for row in rows]
+        await websocket.accept()
+        presence.connect(room_id, user_id, websocket)
+        connected = True
+        await websocket.send_json({"type": "board_snapshot", "operations": snapshot})
+        db.commit()
+    except Exception:
+        db.rollback()
+        if connected:
+            presence.disconnect(room_id, user_id, websocket)
+        try:
+            await websocket.close(code=1011, reason="could not initialize board connection")
+        except Exception:
+            pass
+        return
+    finally:
+        db.close()
+
+    try:
+        await presence.broadcast(room_id, {"type": "presence_changed"}, exclude_user=user_id)
+        while True:
+            raw = await websocket.receive_text()
+            if len(raw.encode("utf-8")) > 128 * 1024:
+                await websocket.send_json({"type": "error", "detail": "board operation is too large"})
+                continue
+            try:
+                payload = json.loads(raw)
+                if isinstance(payload, dict) and payload.get("type") == "board_preview":
+                    preview = BoardPreviewMessage.model_validate(payload)
+                    await presence.broadcast(room_id, {
+                        "type": "board_preview",
+                        "client_id": str(preview.client_id),
+                        "sequence": preview.sequence,
+                        "usuario_id": user_id,
+                        "operation": preview.operation.model_dump(mode="json"),
+                    })
+                    continue
+                message = BoardMessage.model_validate(payload)
+            except (json.JSONDecodeError, ValidationError):
+                await websocket.send_json({"type": "error", "detail": "invalid board operation"})
+                continue
+
+            db = SessionLocal()
+            try:
+                locked_room = db.scalar(select(Room).where(Room.id == room_id).with_for_update())
+                current_member = db.scalar(
+                    select(Participation)
+                    .where(Participation.sala_id == room_id, Participation.usuario_id == user_id)
+                    .with_for_update()
+                )
+                if locked_room is None or current_member is None:
+                    await websocket.close(code=4403, reason="room access revoked")
+                    return
+                row = db.scalar(
+                    select(BoardOperation).where(
+                        BoardOperation.sala_id == room_id,
+                        BoardOperation.usuario_id == user_id,
+                        BoardOperation.client_id == str(message.client_id),
+                    )
+                )
+                if row is None:
+                    if isinstance(message.operation, HistoryOperation):
+                        own_rows = db.scalars(
+                            select(BoardOperation)
+                            .where(
+                                BoardOperation.sala_id == room_id,
+                                BoardOperation.usuario_id == user_id,
+                            )
+                            .order_by(BoardOperation.id)
+                        )
+                        active_ids: set[int] = set()
+                        redo_stack: list[int] = []
+                        for own_row in own_rows:
+                            saved = own_row.operacao
+                            if saved.get("tool") != "history":
+                                active_ids.add(own_row.id)
+                                redo_stack.clear()
+                            elif saved.get("action") == "undo":
+                                active_ids.discard(saved["target_id"])
+                                redo_stack.append(saved["target_id"])
+                            elif saved.get("action") == "redo":
+                                active_ids.add(saved["target_id"])
+                                if redo_stack and redo_stack[-1] == saved["target_id"]:
+                                    redo_stack.pop()
+
+                        request = message.operation
+                        expected_id = max(active_ids) if request.action == "undo" and active_ids else None
+                        if request.action == "redo" and redo_stack:
+                            expected_id = redo_stack[-1]
+                        if expected_id != request.target_id:
+                            await websocket.send_json({
+                                "type": "error",
+                                "detail": "undo/redo must target your next available operation",
+                            })
+                            db.rollback()
+                            continue
+
+                    row = BoardOperation(
+                        sala_id=room_id,
+                        usuario_id=user_id,
+                        client_id=str(message.client_id),
+                        operacao=message.operation.model_dump(mode="json"),
+                    )
+                    db.add(row)
+                    db.commit()
+                    db.refresh(row)
+                else:
+                    db.rollback()
+                event = {"type": "board_operation", "operation": serialize_operation(row)}
+            except SQLAlchemyError:
+                db.rollback()
+                await websocket.send_json({"type": "error", "detail": "operation could not be saved"})
+                continue
+            finally:
+                db.close()
+
+            await presence.broadcast(room_id, event)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if connected and presence.disconnect(room_id, user_id, websocket):
+            await presence.broadcast(room_id, {"type": "presence_changed"}, exclude_user=user_id)
