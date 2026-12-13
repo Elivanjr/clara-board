@@ -1,0 +1,161 @@
+    <div id="view-room" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div class="mobile-room-tabs" role="tablist" aria-label="Painéis da sala">
+        <button type="button" class="mobile-tab-btn" role="tab" id="mtabBoard" aria-selected="true">Lousa</button>
+        <button type="button" class="mobile-tab-btn" role="tab" id="mtabPeople" aria-selected="false">Participantes
+          (<span id="mtabPeopleCount">0 online</span>)</button>
+        <button type="button" class="mobile-tab-btn" role="tab" id="mtabChat" aria-selected="false">Minichat</button>
+      </div>
+
+      <main class="workspace">
+        <section class="whiteboard-panel" id="panelBoardSection" aria-label="Lousa compartilhada">
+          <div class="board-viewport" id="boardViewport">
+            <canvas id="drawingCanvas"></canvas>
+            <canvas id="boardPreviewCanvas" aria-hidden="true"></canvas>
+            <div class="flashcards-layer" id="flashcardsLayer" aria-label="Flashcards na lousa"></div>
+          </div>
+
+          <div class="floating-toolbar figma-toolbar" role="toolbar" aria-label="Ferramentas da lousa">
+            <div class="toolbar-group" id="tools">
+            <button type="button" class="tool-btn" data-tool="select" aria-pressed="false" title="Selecionar e mover">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 8-6 2-2 6z" /></svg>
+            </button>
+            <button type="button" class="tool-btn active" data-tool="brush" aria-pressed="true" title="Pincel">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 19l7-7 3 3-7 7-3-3z" />
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+              </svg>
+              <span>Pincel</span>
+            </button>
+
+            <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" title="Borracha">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20" />
+              </svg>
+              <span>Borracha</span>
+            </button>
+
+            <button type="button" class="tool-btn" data-tool="shapes" aria-pressed="false" title="Formas geométricas">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="10" height="10" rx="2" />
+                <circle cx="16.5" cy="16.5" r="4.5" />
+              </svg>
+              <span>Formas</span>
+            </button>
+
+            <select id="shapeTypeSelect" class="toolbar-select hidden" aria-label="Tipo de forma geométrica">
+              <option value="rect">Retângulo</option>
+              <option value="circle">Círculo</option>
+              <option value="line">Linha</option>
+              <option value="arrow">Seta</option>
+            </select>
+
+            <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" title="Preenchimento">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11z" />
+                <path d="M5 2l5 5" />
+              </svg>
+              <span>Preencher</span>
+            </button>
+
+            <button type="button" class="tool-btn text-btn" id="btnAddFlashcard" data-tool="flashcard" title="Criar flashcard" aria-label="Criar flashcard">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 3.75h10a2.25 2.25 0 0 1 2.25 2.25v12A2.25 2.25 0 0 1 17 20.25H7A2.25 2.25 0 0 1 4.75 18V6A2.25 2.25 0 0 1 7 3.75Z" />
+                <path d="M8 8h8M8 11.5h8M8 15h5" />
+                <path d="M2.75 8V6A3.25 3.25 0 0 1 6 2.75h9" />
+              </svg>
+            </button>
+
+            </div>
+            <div class="toolbar-sep"></div>
+
+            <button type="button" class="tool-btn" id="btnUndo" data-tool="undo" disabled title="Desfazer (Ctrl+Z)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 7v6h6" />
+                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+              </svg>
+            </button>
+            <button type="button" class="tool-btn" id="btnRedo" data-tool="redo" disabled title="Refazer (Ctrl+Y)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 7v6h-6" />
+                <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7" />
+              </svg>
+            </button>
+
+            <div class="toolbar-sep"></div>
+
+            <label for="brushSizeSelect" class="sr-only">Espessura do traço</label>
+            <select id="brushSizeSelect" class="toolbar-select" title="Espessura">
+              <option value="2">2px</option>
+              <option value="4" selected>4px</option>
+              <option value="8">8px</option>
+              <option value="14">14px</option>
+            </select>
+
+            <div class="color-swatches" role="group" aria-label="Cores do traço">
+              <button type="button" class="swatch-btn active" data-color="#18132E" style="background:#18132E;"
+                aria-label="Grafite" aria-pressed="true"></button>
+              <button type="button" class="swatch-btn" data-color="#3B82F6" style="background:#3B82F6;"
+                aria-label="Azul Elétrico" aria-pressed="false"></button>
+              <button type="button" class="swatch-btn" data-color="#8B5CF6" style="background:#8B5CF6;"
+                aria-label="Violeta" aria-pressed="false"></button>
+              <button type="button" class="swatch-btn" data-color="#EC4899" style="background:#EC4899;"
+                aria-label="Magenta" aria-pressed="false"></button>
+              <button type="button" class="swatch-btn" data-color="#10B981" style="background:#10B981;"
+                aria-label="Verde" aria-pressed="false"></button>
+              <button type="button" class="swatch-btn" data-color="#F59E0B" style="background:#F59E0B;"
+                aria-label="Âmbar" aria-pressed="false"></button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="right-sidebar" id="panelSideSection" aria-label="Participantes e minichat">
+          <section class="participants-panel" id="subsectionParticipants" aria-labelledby="participantsHeading">
+            <div class="panel-header-row">
+              <h2 class="panel-title" id="participantsHeading">Participantes</h2>
+              <span class="online-pill" id="participantsCapacityPill">3/4 vagas</span>
+            </div>
+
+            <ul class="participant-list" id="participantList"></ul>
+
+          </section>
+
+          <section class="chat-panel" id="subsectionChat" aria-labelledby="chatHeading">
+            <div class="chat-header">
+              <div class="chat-heading-group">
+                <h2 class="panel-title" id="chatHeading">Chat da Sala</h2>
+                <span class="online-pill" id="chatOnlineBadge">3 online</span>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Mensagens da sala">
+            </div>
+
+            <form class="chat-input-area" id="chatForm" novalidate>
+              <label for="chatInput" class="sr-only">Escreva uma mensagem</label>
+              <div class="chat-input-box">
+                <input type="text" id="chatInput" class="chat-input" maxlength="265"
+                  placeholder="Escreva uma mensagem (sem emojis)..." autocomplete="off" />
+                <button type="submit" class="send-btn" id="btnChatSend" title="Enviar mensagem"
+                  aria-label="Enviar mensagem">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+                </button>
+              </div>
+              <div class="chat-meta-row">
+                <span>Emojis não são permitidos.</span>
+                <span class="char-counter" id="chatCharCounter">0/255</span>
+              </div>
+              <div class="form-error hidden" id="chatErrorMsg" role="alert"></div>
+            </form>
+          </section>
+        </aside>
+        <button type="button" class="sidebar-toggle-btn" id="btnToggleChat" aria-expanded="true" aria-controls="panelSideSection" title="Esconder participantes e chat" aria-label="Esconder participantes e chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </main>
+    </div>
