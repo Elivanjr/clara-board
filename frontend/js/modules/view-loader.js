@@ -9,4 +9,5 @@ export async function loadViews() {
     return response.text();
   }));
   container.innerHTML = fragments.join("\n");
+  container.classList.add("views-ready");
 }

@@ -98,6 +98,11 @@
       min-height: 0;
       display: flex;
       flex-direction: column;
+      visibility: hidden;
+    }
+
+    #screenViews.views-ready {
+      visibility: visible;
     }
 
     .app-shell {
@@ -106,6 +111,11 @@
       width: 100%;
       min-height: 100vh;
       background: var(--bg-app);
+      visibility: hidden;
+    }
+
+    .app-shell.app-ready {
+      visibility: visible;
     }
 
     .app-shell.room-mode {

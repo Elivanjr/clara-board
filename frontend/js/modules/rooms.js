@@ -731,7 +731,12 @@ export function initRooms(app) {
     }
   }
 
-  switchView("auth");
-  restoreLoginSession();
+  async function initializeApp() {
+    switchView("auth");
+    await restoreLoginSession();
+    document.getElementById("appShell").classList.add("app-ready");
+  }
+
+  initializeApp();
   return {switchView, renderLobby, renderRoom, renderParticipants, startJoinStatusPolling, stopJoinStatusPolling};
 }
