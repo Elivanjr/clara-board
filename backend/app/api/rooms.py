@@ -41,6 +41,7 @@ class JoinRequestView(BaseModel):
     id: int
     sala_id: int
     usuario_id: int
+    nome: str
     status: str
 
 
@@ -238,7 +239,15 @@ def list_requests(room_id: int, user: Annotated[User, Depends(get_current_user)]
     if db.get(Room, room_id) is None:
         raise HTTPException(status_code=404, detail="room not found")
     require_admin(db, room_id, user.id)
-    return list(db.scalars(select(JoinRequest).where(JoinRequest.sala_id == room_id, JoinRequest.status == "pendente")))
+    rows = db.execute(
+        select(JoinRequest, User.nome)
+        .join(User, User.id == JoinRequest.usuario_id)
+        .where(JoinRequest.sala_id == room_id, JoinRequest.status == "pendente")
+    )
+    return [
+        JoinRequestView(id=request.id, sala_id=request.sala_id, usuario_id=request.usuario_id, nome=name, status=request.status)
+        for request, name in rows
+    ]
 
 
 @router.get("/{room_id}/requests/me", response_model=JoinRequestView)
@@ -253,7 +262,13 @@ def get_my_request(room_id: int, user: Annotated[User, Depends(get_current_user)
     )
     if request is None:
         raise HTTPException(status_code=404, detail="join request not found")
-    return request
+    return JoinRequestView(
+        id=request.id,
+        sala_id=request.sala_id,
+        usuario_id=request.usuario_id,
+        nome=user.nome,
+        status=request.status,
+    )
 
 
 @router.post("/{room_id}/requests/{request_id}/decision", response_model=JoinRequestView)
@@ -281,4 +296,11 @@ def decide_request(room_id: int, request_id: int, approve: bool, user: Annotated
         db.rollback()
         raise HTTPException(status_code=409, detail="request can no longer be approved")
     db.refresh(request)
-    return request
+    requester = db.get(User, request.usuario_id)
+    return JoinRequestView(
+        id=request.id,
+        sala_id=request.sala_id,
+        usuario_id=request.usuario_id,
+        nome=requester.nome if requester else "Participante",
+        status=request.status,
+    )
