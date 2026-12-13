@@ -568,12 +568,19 @@ export function initRooms(app) {
 
   const notifiedRequestIds = new Set();
 
+  async function refreshRoomData(roomId) {
+    if (!State.room || State.room.id !== roomId) return;
+    State.room.participants = await ClaraAPI.listParticipants(roomId);
+    if (isAdmin()) State.room.pendingRequests = await ClaraAPI.listJoinRequests(roomId);
+    renderParticipants();
+  }
+
   function showJoinRequestNotice(req, room) {
     const region = document.getElementById("joinNoticeRegion");
     const card = document.createElement("div");
     card.className = "join-notice";
     card.innerHTML = `
-      <div class="join-notice-text"><strong>${escapeHtml(req.name)}</strong> quer entrar na sala</div>
+      <div class="join-notice-text"><strong>${escapeHtml(req.nome || req.name || "Participante")}</strong> quer entrar na sala</div>
       <div class="join-notice-actions">
         <button type="button" class="btn btn-primary btn-sm" data-act="approve">Aprovar</button>
         <button type="button" class="btn btn-danger btn-sm" data-act="reject">Recusar</button>
@@ -590,7 +597,8 @@ export function initRooms(app) {
         room.pendingRequests = room.pendingRequests.filter((item) => item.id !== req.id);
         card.remove();
         await refreshRoomData(room.id);
-        showToast(approve ? `${req.name} foi aprovado(a).` : `Solicitação de ${req.name} recusada.`, approve ? "success" : "info");
+        const requesterName = req.nome || req.name || "Participante";
+        showToast(approve ? `${requesterName} foi aprovado(a).` : `Solicitação de ${requesterName} recusada.`, approve ? "success" : "info");
       } catch (error) {
         buttons.forEach((button) => { button.disabled = false; });
         showToast(error.message || "Não foi possível decidir a solicitação.", "error");
