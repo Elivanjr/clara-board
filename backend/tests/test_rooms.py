@@ -30,6 +30,7 @@ def test_room_creation_request_approval_and_admin_crud():
 
     request = client.post(f"/rooms/{room['codigo'].upper()}/requests", headers=guest)
     assert request.status_code == 201
+    assert request.json()["nome"] == "guest"
     assert client.get(f"/rooms/{room['id']}/requests", headers=guest).status_code == 403
     requests = client.get(f"/rooms/{room['id']}/requests", headers=admin)
     assert requests.status_code == 200

@@ -76,8 +76,12 @@ export function initRooms(app) {
           State.pendingRequest.state = result.status;
           if (result.status !== "pendente") {
             stopJoinStatusPolling();
-            if (result.status === "aprovada") showToast("Sua entrada foi aprovada pelo administrador.", "success");
-            else showToast("O administrador recusou sua solicitação.", "error");
+            if (result.status === "aprovada") {
+              showToast("Sua entrada foi aprovada pelo administrador.", "success");
+              await enterApprovedRoom();
+              return;
+            }
+            showToast("O administrador recusou sua solicitação.", "error");
           }
           renderLobby();
         } catch (error) {
@@ -371,17 +375,21 @@ export function initRooms(app) {
 
   document.getElementById("btnEnterCreatedRoom").addEventListener("click", () => switchView("room"));
   document.getElementById("btnOpenActiveRoom").addEventListener("click", () => switchView("room"));
-  document.getElementById("btnEnterApprovedRoom").addEventListener("click", async () => {
+  async function enterApprovedRoom() {
     if (!State.pendingRequest) return;
+    const roomData = await ClaraAPI.lookupRoom(State.pendingRequest.code);
+    State.room = ClaraAPI.mapRoom(roomData, State.user, null);
+    State.room.participants = await ClaraAPI.listParticipants(roomData.id);
+    State.pendingRequest = null;
+    stopJoinStatusPolling();
+    sessionStorage.removeItem("clara-join-request");
+    saveRoomSession("participante");
+    switchView("room");
+  }
+
+  document.getElementById("btnEnterApprovedRoom").addEventListener("click", async () => {
     try {
-      const roomData = await ClaraAPI.lookupRoom(State.pendingRequest.code);
-      State.room = ClaraAPI.mapRoom(roomData, State.user, null);
-      State.room.participants = await ClaraAPI.listParticipants(roomData.id);
-      State.pendingRequest = null;
-      stopJoinStatusPolling();
-      sessionStorage.removeItem("clara-join-request");
-      saveRoomSession("participante");
-      switchView("room");
+      await enterApprovedRoom();
     } catch (error) {
       showToast(error.message || "Não foi possível abrir a sala.", "error");
     }

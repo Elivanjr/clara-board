@@ -120,7 +120,7 @@ export const ClaraAPI = {
     return requests.map((request) => ({
       id: request.id,
       userId: request.usuario_id,
-      name: `Participante ${request.usuario_id}`
+      name: request.nome || `Participante ${request.usuario_id}`
     }));
   },
 

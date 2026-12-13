@@ -231,7 +231,13 @@ def request_join(codigo: str, user: Annotated[User, Depends(get_current_user)], 
         db.rollback()
         raise HTTPException(status_code=409, detail="a request already exists for this room")
     db.refresh(request)
-    return request
+    return JoinRequestView(
+        id=request.id,
+        sala_id=request.sala_id,
+        usuario_id=request.usuario_id,
+        nome=user.nome,
+        status=request.status,
+    )
 
 
 @router.get("/{room_id}/requests", response_model=list[JoinRequestView])
