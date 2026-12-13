@@ -4,10 +4,6 @@
  <img src="frontend/assets/logo.png" width="50%" alt="Logo C.L.A.R.A.">
 </p>
 
-### Apresentação do Projeto:
-<...>
-
-
 ### Finalidade:
 
 O sistema proposto tem como intuito permitir que diversas pessoas possam aprender, estudar e se divertir em grupo, num ambiente moderno em tempo real.
