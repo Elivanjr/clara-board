@@ -117,6 +117,7 @@ export function initRooms(app) {
     document.getElementById("btnGoLobby").classList.toggle("hidden", !loggedIn || view === "lobby");
     document.getElementById("topbarRoomControls").classList.toggle("hidden", view !== "room");
     document.getElementById("topbarConnBadge").classList.toggle("hidden", view !== "room");
+    document.getElementById("topbarLobbyBadge").classList.toggle("hidden", view !== "lobby");
 
     if (loggedIn) {
       document.getElementById("topbarUserName").textContent = State.user.name;
@@ -125,7 +126,7 @@ export function initRooms(app) {
 
     if (view === "room" && State.room) {
       document.getElementById("topbarRoomTitle").textContent = State.room.name;
-      document.getElementById("topbarRoomSubtitle").innerHTML = `Collaborative Learning • <span class="code-badge">${escapeHtml(State.room.code)}</span>`;
+      document.getElementById("topbarRoomSubtitle").innerHTML = `<span class="code-badge">${escapeHtml(State.room.code)}</span>`;
       renderRoom();
       requestAnimationFrame(() => {
         resizeCanvasPreserve();
@@ -304,6 +305,13 @@ export function initRooms(app) {
       reqBox.classList.add("hidden");
     }
   }
+
+  document.querySelectorAll("[data-room-suggestion]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.getElementById("createRoomName").value = chip.dataset.roomSuggestion;
+      document.getElementById("createRoomName").focus();
+    });
+  });
 
   document.getElementById("formCreateRoom").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -627,8 +635,52 @@ export function initRooms(app) {
 
     const list = document.getElementById("participantList");
     list.innerHTML = "";
+    const avatars = document.getElementById("topbarParticipantAvatars");
+    avatars.innerHTML = "";
+    document.getElementById("participantPopover").classList.add("hidden");
 
     room.participants.forEach((p) => {
+      const avatar = document.createElement("button");
+      avatar.className = "topbar-participant-avatar";
+      avatar.type = "button";
+      avatar.style.background = p.color || "#3B82F6";
+      avatar.textContent = getInitials(p.name);
+      avatar.title = p.name;
+      avatar.setAttribute("aria-label", p.name);
+      avatar.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const popover = document.getElementById("participantPopover");
+        const removeButton = document.getElementById("btnPopoverRemoveParticipant");
+        document.getElementById("participantPopoverName").textContent = p.name;
+        removeButton.classList.toggle("hidden", !admin || p.isAdmin);
+        removeButton.onclick = () => {
+          openModal({
+            title: "Remover participante?",
+            bodyHtml: `<p style="font-size:0.88rem; color:var(--text-secondary);">Remover <strong>${escapeHtml(p.name)}</strong> revogará imediatamente o acesso à lousa e ao chat.</p>`,
+            buttons: [
+              {label: "Cancelar", variant: "btn-secondary", onClick: closeModal},
+              {
+                label: "Remover",
+                variant: "btn-danger",
+                onClick: async () => {
+                  try {
+                    await ClaraAPI.removeParticipant(room.id, p.id);
+                    closeModal();
+                    popover.classList.add("hidden");
+                    await refreshRoomData(room.id);
+                    showToast(`${p.name} foi removido(a) da sala.`);
+                  } catch (error) {
+                    showToast(error.message || "Não foi possível remover o participante.", "error");
+                  }
+                }
+              }
+            ]
+          });
+        };
+        popover.classList.toggle("hidden");
+      });
+      avatars.appendChild(avatar);
+
       const li = document.createElement("li");
       li.className = "participant-item";
       const canRemove = admin && !p.isAdmin;

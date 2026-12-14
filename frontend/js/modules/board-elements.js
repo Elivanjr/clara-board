@@ -2,6 +2,35 @@ import {State} from "./state.js";
 
 export function initBoardElements(app) {
   const {canvas, ctx, emitBoardOperation, normalizedPoint, createClientId, escapeHtml, showToast, openModal, closeModal} = app;
+  let pendingFlashcard = null;
+
+  function placePendingFlashcard(event) {
+    if (!pendingFlashcard) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const layer = document.getElementById("flashcardsLayer");
+    const rect = layer.getBoundingClientRect();
+    const width = 210;
+    const height = 112;
+    const x = Math.max(8, Math.min(rect.width - width - 8, event.clientX - rect.left - width / 2));
+    const y = Math.max(8, Math.min(rect.height - height - 8, event.clientY - rect.top - height / 2));
+    const card = {...pendingFlashcard, x, y};
+    pendingFlashcard = null;
+    State.room.flashcards.push(card);
+    renderFlashcards();
+    emitBoardOperation({
+      tool: "flashcard",
+      action: "add",
+      card_id: card.id,
+      position: normalizedPoint(card.x, card.y),
+      title: card.title,
+      content: card.content,
+      accent: card.accent
+    });
+    showToast("Flashcard posicionado na lousa.", "success");
+  }
+
+  canvas.addEventListener("pointerdown", placePendingFlashcard, true);
   function renderFlashcards() {
     const layer = document.getElementById("flashcardsLayer");
     layer.innerHTML = "";
@@ -105,27 +134,14 @@ export function initBoardElements(app) {
               err.classList.remove("hidden");
               return;
             }
-            const card = {
+            pendingFlashcard = {
               id: createClientId(),
               title,
               content,
-              accent,
-              x: 40 + (State.room.flashcards.length * 26) % 280,
-              y: 40 + (State.room.flashcards.length * 24) % 180
+              accent
             };
-            State.room.flashcards.push(card);
             closeModal();
-            renderFlashcards();
-            emitBoardOperation({
-              tool: "flashcard",
-              action: "add",
-              card_id: card.id,
-              position: normalizedPoint(card.x, card.y),
-              title: card.title,
-              content: card.content,
-              accent: card.accent
-            });
-            showToast("Flashcard adicionado na lousa.", "success");
+            showToast("Clique na lousa para posicionar o flashcard.", "info");
           }
         }
       ]
@@ -192,13 +208,17 @@ export function initBoardElements(app) {
 
     try {
       const out = document.createElement("canvas");
-      out.width = canvas.width;
-      out.height = canvas.height;
+      const exportWidth = 1280;
+      const exportHeight = 720;
+      const scaleX = exportWidth / canvas.width;
+      const scaleY = exportHeight / canvas.height;
+      out.width = exportWidth;
+      out.height = exportHeight;
       const oCtx = out.getContext("2d");
 
       oCtx.fillStyle = "#FFFFFF";
       oCtx.fillRect(0, 0, out.width, out.height);
-      oCtx.drawImage(canvas, 0, 0);
+      oCtx.drawImage(canvas, 0, 0, exportWidth, exportHeight);
 
       State.room.flashcards.forEach((fc, index) => {
         const rotation = index % 3 === 1 ? 1.4 : index % 3 === 2 ? -0.5 : -1.2;
@@ -207,8 +227,9 @@ export function initBoardElements(app) {
         const padding = 14;
         const maxTextWidth = width - padding * 2;
         oCtx.save();
-        oCtx.translate(fc.x + width / 2, fc.y + height / 2);
+        oCtx.translate(fc.x * scaleX + width * scaleX / 2, fc.y * scaleY + height * scaleY / 2);
         oCtx.rotate(rotation * Math.PI / 180);
+        oCtx.scale(scaleX, scaleY);
         oCtx.translate(-width / 2, -height / 2);
 
         oCtx.shadowColor = "rgba(24, 19, 46, 0.22)";
