@@ -14,10 +14,28 @@ from app.database import SessionLocal
 from app.models.chat import ChatMessage
 from app.models.room import Participation, Room
 from app.models.user import User
+from app.services.event_bus import event_bus
 from app.services.presence import presence
+from app.services.presence import PRESENCE_CONNECTED, PRESENCE_DISCONNECTED
+from app.services.event_bus import event_bus
 
 router = APIRouter(prefix="/rooms", tags=["chat"])
 EMOJI_RE = re.compile("[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\uFE0F\\u200D]")
+CHAT_EVENT = "chat.message"
+
+
+async def broadcast_chat_event(event: dict) -> None:
+    """Forward distributed chat events to sockets connected to this process."""
+
+    if event.get("type") != CHAT_EVENT:
+        return
+    room_id = event.get("room_id")
+    message = event.get("message")
+    if isinstance(room_id, int) and isinstance(message, dict):
+        await presence.broadcast(room_id, {"type": "chat_message", "message": message})
+
+
+event_bus.subscribe(broadcast_chat_event)
 
 
 class ChatMessageView(BaseModel):
@@ -93,7 +111,8 @@ async def room_chat(websocket: WebSocket, room_id: int, token: str = Query(...))
         )
         history = [serialize_message(row[0], row[1]) for row in rows]
         await websocket.accept()
-        presence.connect(room_id, user_id, websocket)
+        if presence.connect(room_id, user_id, websocket):
+            event_bus.publish({"type": PRESENCE_CONNECTED, "room_id": room_id, "user_id": user_id})
         connected = True
         await websocket.send_json({"type": "chat_history", "messages": history})
     finally:
@@ -125,12 +144,14 @@ async def room_chat(websocket: WebSocket, room_id: int, token: str = Query(...))
                 db.add(row)
                 db.commit()
                 db.refresh(row)
-                event = {"type": "chat_message", "message": serialize_message(row, user.nome)}
+                chat_message = serialize_message(row, user.nome)
             finally:
                 db.close()
-            await presence.broadcast(room_id, event)
+            await presence.broadcast(room_id, {"type": "chat_message", "message": chat_message})
+            event_bus.publish({"type": CHAT_EVENT, "room_id": room_id, "message": chat_message})
     except WebSocketDisconnect:
         pass
     finally:
         if connected and presence.disconnect(room_id, user_id, websocket):
+            event_bus.publish({"type": PRESENCE_DISCONNECTED, "room_id": room_id, "user_id": user_id})
             await presence.broadcast(room_id, {"type": "presence_changed"}, exclude_user=user_id)

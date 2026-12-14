@@ -17,10 +17,30 @@ from app.database import SessionLocal
 from app.models.board import BoardOperation
 from app.models.room import Participation, Room
 from app.models.user import User
+from app.services.event_bus import event_bus
 from app.services.presence import presence
+from app.services.presence import PRESENCE_CONNECTED, PRESENCE_DISCONNECTED
+from app.services.event_bus import event_bus
 
 router = APIRouter(prefix="/rooms", tags=["board"])
 HEX_COLOR = r"^#[0-9A-Fa-f]{6}$"
+BOARD_OPERATION_EVENT = "board.operation"
+BOARD_PREVIEW_EVENT = "board.preview"
+
+
+async def broadcast_board_event(event: dict) -> None:
+    """Forward distributed board events to sockets connected to this process."""
+
+    event_type = event.get("type")
+    if event_type not in {BOARD_OPERATION_EVENT, BOARD_PREVIEW_EVENT}:
+        return
+    room_id = event.get("room_id")
+    message = event.get("message")
+    if isinstance(room_id, int) and isinstance(message, dict):
+        await presence.broadcast(room_id, message)
+
+
+event_bus.subscribe(broadcast_board_event)
 
 
 class Point(BaseModel):
@@ -184,7 +204,8 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
         )
         snapshot = [serialize_operation(row) for row in rows]
         await websocket.accept()
-        presence.connect(room_id, user_id, websocket)
+        if presence.connect(room_id, user_id, websocket):
+            event_bus.publish({"type": PRESENCE_CONNECTED, "room_id": room_id, "user_id": user_id})
         connected = True
         await websocket.send_json({"type": "board_snapshot", "operations": snapshot})
         db.commit()
@@ -211,13 +232,15 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                 payload = json.loads(raw)
                 if isinstance(payload, dict) and payload.get("type") == "board_preview":
                     preview = BoardPreviewMessage.model_validate(payload)
-                    await presence.broadcast(room_id, {
+                    preview_event = {
                         "type": "board_preview",
                         "client_id": str(preview.client_id),
                         "sequence": preview.sequence,
                         "usuario_id": user_id,
                         "operation": preview.operation.model_dump(mode="json"),
-                    })
+                    }
+                    await presence.broadcast(room_id, preview_event)
+                    event_bus.publish({"type": BOARD_PREVIEW_EVENT, "room_id": room_id, "message": preview_event})
                     continue
                 message = BoardMessage.model_validate(payload)
             except (json.JSONDecodeError, ValidationError):
@@ -299,8 +322,10 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                 db.close()
 
             await presence.broadcast(room_id, event)
+            event_bus.publish({"type": BOARD_OPERATION_EVENT, "room_id": room_id, "message": event})
     except WebSocketDisconnect:
         pass
     finally:
         if connected and presence.disconnect(room_id, user_id, websocket):
+            event_bus.publish({"type": PRESENCE_DISCONNECTED, "room_id": room_id, "user_id": user_id})
             await presence.broadcast(room_id, {"type": "presence_changed"}, exclude_user=user_id)

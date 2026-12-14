@@ -15,6 +15,8 @@ from app.database import SessionLocal
 from app.models.room import JoinRequest, Participation, Room
 from app.models.user import User
 from app.services.presence import presence
+from app.services.presence import PRESENCE_CONNECTED, PRESENCE_DISCONNECTED
+from app.services.event_bus import event_bus
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -201,7 +203,8 @@ async def room_presence(websocket: WebSocket, room_id: int, token: str):
         db.close()
 
     await websocket.accept()
-    presence.connect(room_id, user_id, websocket)
+    if presence.connect(room_id, user_id, websocket):
+        event_bus.publish({"type": PRESENCE_CONNECTED, "room_id": room_id, "user_id": user_id})
     await presence.broadcast(room_id, {"type": "presence_changed"})
     try:
         while True:
@@ -210,6 +213,7 @@ async def room_presence(websocket: WebSocket, room_id: int, token: str):
         pass
     finally:
         if presence.disconnect(room_id, user_id, websocket):
+            event_bus.publish({"type": PRESENCE_DISCONNECTED, "room_id": room_id, "user_id": user_id})
             await presence.broadcast(room_id, {"type": "presence_changed"})
 
 

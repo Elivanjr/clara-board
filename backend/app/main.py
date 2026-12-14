@@ -1,6 +1,7 @@
 """FastAPI application entry point."""
 
 from pathlib import Path
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -10,8 +11,20 @@ from app.api.board import router as board_router
 from app.api.chat import router as chat_router
 from app.api.rooms import router as rooms_router
 from app.database import check_database
+from app.services.event_bus import event_bus
 
-app = FastAPI(title="C.L.A.R.A.")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Start and stop the PostgreSQL event listener with the API process."""
+
+    await event_bus.start()
+    try:
+        yield
+    finally:
+        await event_bus.stop()
+
+app = FastAPI(title="C.L.A.R.A.", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(rooms_router)
 app.include_router(board_router)

@@ -4,14 +4,22 @@ from collections import defaultdict
 
 from fastapi import WebSocket
 
+from app.services.event_bus import event_bus
+
+PRESENCE_CONNECTED = "presence.connected"
+PRESENCE_DISCONNECTED = "presence.disconnected"
+
 
 class PresenceRegistry:
     # Mantém conexões WebSocket agrupadas por sala e usuário.
     def __init__(self) -> None:
         self._connections: dict[int, dict[int, set[WebSocket]]] = defaultdict(lambda: defaultdict(set))
+        self._remote_connections: dict[int, dict[str, set[int]]] = defaultdict(lambda: defaultdict(set))
 
-    def connect(self, room_id: int, user_id: int, websocket: WebSocket) -> None:
+    def connect(self, room_id: int, user_id: int, websocket: WebSocket) -> bool:
+        first_connection = user_id not in self._connections[room_id]
         self._connections[room_id][user_id].add(websocket)
+        return first_connection
 
     def disconnect(self, room_id: int, user_id: int, websocket: WebSocket) -> bool:
         clients = self._connections.get(room_id, {}).get(user_id)
@@ -26,7 +34,28 @@ class PresenceRegistry:
         return True
 
     def connected_user_ids(self, room_id: int) -> set[int]:
-        return set(self._connections.get(room_id, {}))
+        local = set(self._connections.get(room_id, {}))
+        remote = {user_id for users in self._remote_connections.get(room_id, {}).values() for user_id in users}
+        return local | remote
+
+    async def handle_distributed_event(self, event: dict) -> None:
+        """Merge remote presence changes and notify local clients."""
+
+        if event.get("type") not in {PRESENCE_CONNECTED, PRESENCE_DISCONNECTED}:
+            return
+        source = event.get("_origin")
+        room_id = event.get("room_id")
+        user_id = event.get("user_id")
+        if not isinstance(source, str) or not isinstance(room_id, int) or not isinstance(user_id, int):
+            return
+        source_users = self._remote_connections[room_id][source]
+        if event["type"] == PRESENCE_CONNECTED:
+            source_users.add(user_id)
+        else:
+            source_users.discard(user_id)
+            if not source_users:
+                self._remote_connections[room_id].pop(source, None)
+        await self.broadcast(room_id, {"type": "presence_changed"})
 
     async def broadcast(self, room_id: int, message: dict, exclude_user: int | None = None) -> None:
         stale: list[tuple[int, WebSocket]] = []
@@ -55,3 +84,4 @@ class PresenceRegistry:
 
 
 presence = PresenceRegistry()
+event_bus.subscribe(presence.handle_distributed_event)
