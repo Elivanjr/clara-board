@@ -82,7 +82,6 @@ clara-board/
 ├── docs/                     # Arquitetura, decisões, casos de uso e guias
 ├── docker-compose.yml        # Ambiente local completo
 ├── docker-compose.aws-api.yml # Compose para cada API na AWS
-├── script.sh                 # Validação das etapas e smoke test AWS
 ├── .env.example              # Modelo de variáveis de ambiente
 └── README.md                 # Documentação principal
 ```
