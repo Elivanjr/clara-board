@@ -101,10 +101,6 @@
       visibility: hidden;
     }
 
-    #screenViews.views-ready {
-      visibility: visible;
-    }
-
     .app-shell {
       display: flex;
       flex-direction: column;
@@ -115,6 +111,14 @@
     }
 
     .app-shell.app-ready {
+      visibility: visible;
+    }
+
+    .app-shell:not(.app-ready) #screenViews {
+      visibility: hidden;
+    }
+
+    .app-shell.app-ready #screenViews {
       visibility: visible;
     }
 
@@ -529,13 +533,15 @@
 
     .lobby-container {
       width: 100%;
-      max-width: 1060px;
+      max-width: 840px;
       margin: 0 auto;
-      padding: 26px 18px 44px;
+      padding: 86px 24px 60px;
+      background-image: radial-gradient(rgba(139, 92, 246, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
     }
 
     .lobby-header {
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
 
     .lobby-header h1 {
@@ -550,13 +556,168 @@
       border: 1px solid var(--border-subtle);
       border-left: 4px solid var(--brand-violet-light);
       border-radius: var(--radius-md);
-      padding: 12px 16px;
-      margin-bottom: 20px;
+      padding: 5px 10px;
+      margin: -48px 0 18px 292px;
+      display: inline-flex;
+      gap: 8px;
+      border-radius: var(--radius-full);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .rules-banner div:first-child {
+      display: none;
+    }
+
+    .rules-banner div:last-child {
+      white-space: nowrap;
+    }
+
+    .lobby-container > #noRoomEmptyState {
+      display: none !important;
+    }
+
+    .lobby-title-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lobby-active-badge,
+    .lobby-page-badge {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid rgba(166, 107, 255, 0.34);
+      border-radius: var(--radius-full);
+      background: rgba(113, 52, 232, 0.16);
+      color: #c6a9ff;
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      white-space: nowrap;
+    }
+
+    .lobby-page-badge {
+      margin-left: 2px;
+      font-size: 0.68rem;
+      padding: 3px 7px;
+    }
+
+    .room-lookup-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: rgba(21, 17, 34, 0.78);
+      padding: 10px 14px 12px;
+      margin: 26px 0 22px;
+    }
+
+    .room-lookup-card form {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lookup-icon {
+      color: var(--text-muted);
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .lookup-input {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 0.86rem;
+    }
+
+    .room-lookup-card .form-hint,
+    .room-lookup-card .form-error {
+      margin-left: 31px;
+    }
+
+    .room-lookup-card .preview-box {
+      margin-left: 31px;
+    }
+
+    .card-title-icon {
+      color: var(--brand-violet-light);
+      margin-right: 8px;
+    }
+
+    .suggestion-chips {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 24px;
-      font-size: 0.85rem;
+      gap: 7px;
+      margin: 9px 0 14px;
+    }
+
+    .suggestion-chip {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      background: rgba(128, 111, 165, 0.12);
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      padding: 3px 9px;
+      cursor: pointer;
+    }
+
+    .suggestion-chip:hover {
+      color: var(--text-primary);
+      border-color: var(--brand-violet-light);
+    }
+
+    .lobby-create-button {
+      width: 100%;
+    }
+
+    .rooms-card {
+      padding: 0 !important;
+      overflow: hidden;
+    }
+
+    .rooms-card-header {
+      padding: 22px 22px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .rooms-card-header .card-desc {
+      margin-bottom: 0;
+      font-size: 0.76rem;
+    }
+
+    .rooms-empty-state {
+      min-height: 198px;
+      padding: 28px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
       color: var(--text-secondary);
+      font-size: 0.8rem;
+    }
+
+    .rooms-empty-state strong {
+      color: var(--text-primary);
+      font-size: 0.9rem;
+    }
+
+    .empty-state-icon {
+      width: 42px;
+      height: 42px;
+      border: 2px dashed var(--text-muted);
+      border-radius: 6px;
+      opacity: 0.55;
+    }
+
+    .rooms-card #currentRoomSection:not(.hidden) {
+      display: block;
+      padding: 22px;
     }
 
     .rules-banner strong {
@@ -566,7 +727,12 @@
     .lobby-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 18px;
+      gap: 22px;
+    }
+
+    .lobby-grid > .card {
+      min-height: 286px;
+      padding: 22px;
     }
 
     .preview-box {
@@ -1306,6 +1472,146 @@
       gap: 8px;
     }
 
+    .topbar-participants {
+      display: none;
+      align-items: center;
+    }
+
+    .topbar-participant-avatars {
+      display: flex;
+      align-items: center;
+      padding-left: 8px;
+    }
+
+    .topbar-participant-avatar {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      margin-left: -6px;
+      border: 2px solid var(--bg-topbar);
+      border-radius: 50%;
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .participant-popover {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      z-index: 40;
+      min-width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .participant-popover strong {
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .app-shell.room-mode .topbar-participants {
+      display: flex;
+      position: relative;
+    }
+
+    .app-shell.room-mode .workspace {
+      padding: 0;
+    }
+
+    .app-shell.room-mode .whiteboard-panel {
+      border: 0;
+      border-radius: 0;
+    }
+
+    .app-shell.room-mode .topbar {
+      position: absolute;
+      top: 28px;
+      left: 28px;
+      right: 28px;
+      height: auto;
+      min-height: 0;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      pointer-events: none;
+    }
+
+    .app-shell.room-mode .topbar-left,
+    .app-shell.room-mode .topbar-right {
+      min-height: 60px;
+      padding: 0 16px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      background: rgba(20, 15, 43, 0.96);
+      box-shadow: 0 12px 28px rgba(10, 7, 24, 0.24);
+      pointer-events: auto;
+    }
+
+    .app-shell.room-mode .topbar-left {
+      max-width: 590px;
+    }
+
+    .app-shell.room-mode .topbar-right {
+      gap: 8px;
+    }
+
+    .app-shell.room-mode #topbarUserBadge,
+    .app-shell.room-mode #btnLogout,
+    .app-shell.room-mode #btnGoLobby {
+      display: none !important;
+    }
+
+    .app-shell.room-mode #topbarRoomControls {
+      display: flex !important;
+    }
+
+    .app-shell.room-mode .right-sidebar {
+      position: absolute;
+      top: 150px;
+      right: 28px;
+      bottom: auto;
+      width: 330px;
+      height: min(430px, calc(100% - 56px));
+      z-index: 22;
+      border: 0;
+      border-radius: var(--radius-lg);
+      box-shadow: none;
+      overflow: hidden;
+    }
+
+    .app-shell.room-mode .participants-panel {
+      display: none;
+    }
+
+    .app-shell.room-mode .chat-panel {
+      height: 100%;
+      border: 1px solid var(--border-subtle);
+      border-top: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg) !important;
+      overflow: hidden;
+      box-shadow: 0 16px 36px rgba(10, 7, 24, 0.28);
+    }
+
+    .app-shell.room-mode .sidebar-toggle-btn {
+      right: 358px;
+    }
+
+    .app-shell.room-mode .workspace.sidebar-collapsed .sidebar-toggle-btn {
+      right: 14px;
+    }
+
     .workspace.sidebar-collapsed .right-sidebar {
       display: none;
     }
@@ -1401,9 +1707,57 @@
     }
 
     @media (max-width: 960px) {
+      .lobby-container {
+        max-width: none;
+        padding: 32px 14px 44px;
+      }
+
+      .rules-banner {
+        margin: 0 0 14px;
+      }
+
+      .room-lookup-card form {
+        flex-wrap: wrap;
+      }
+
+      .room-lookup-card form .btn {
+        margin-left: 31px;
+      }
+
+      .room-lookup-card .preview-box {
+        margin-left: 0;
+      }
+
+      .lobby-page-badge {
+        display: none;
+      }
+
       .app-shell.room-mode {
         height: auto;
         overflow: visible;
+      }
+
+      .app-shell.room-mode .topbar {
+        position: static;
+        height: 64px;
+        min-height: 64px;
+        padding: 0 12px;
+        background: var(--bg-topbar);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      .app-shell.room-mode .topbar-left,
+      .app-shell.room-mode .topbar-right {
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .app-shell.room-mode .topbar-left {
+        max-width: none;
       }
 
       .mobile-room-tabs {
@@ -1428,6 +1782,29 @@
       .right-sidebar {
         width: 100%;
         max-width: none;
+      }
+
+      .app-shell.room-mode .right-sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      .app-shell.room-mode .participants-panel {
+        display: block;
+      }
+
+      .app-shell.room-mode .chat-panel {
+        height: auto;
+        border-top: 1px solid var(--border-subtle);
+        border-radius: 0;
+      }
+
+      .app-shell.room-mode .sidebar-toggle-btn {
+        right: 14px;
       }
 
       .mobile-hidden {

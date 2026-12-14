@@ -5,6 +5,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>C.L.A.R.A. — Collaborative Learning And Remote Assistance</title>
+  <style>
+    #appShell { visibility: hidden; }
+    #appShell.app-ready { visibility: visible; }
+  </style>
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -32,13 +36,22 @@
 
         <div class="room-meta" id="topbarContextMeta">
           <div class="room-title" id="topbarRoomTitle">Cálculo II — Integrais e Séries</div>
-          <div class="room-subtitle" id="topbarRoomSubtitle">Collaborative Learning • <span
-              id="topbarRoomCode">#CL-4829</span></div>
+          <div class="room-subtitle" id="topbarRoomSubtitle"><span id="topbarRoomCode">#45b24020064b</span></div>
         </div>
+
+        <span class="lobby-page-badge" id="topbarLobbyBadge">Início</span>
 
         <div class="status-badge" id="topbarConnBadge" role="status">
           <span class="status-dot"></span>
           <span id="topbarConnText">Conectado</span>
+        </div>
+
+        <div class="topbar-participants" id="topbarParticipants" aria-label="Participantes online">
+          <div class="topbar-participant-avatars" id="topbarParticipantAvatars"></div>
+          <div class="participant-popover hidden" id="participantPopover" role="dialog" aria-label="Ações do participante">
+            <strong id="participantPopoverName"></strong>
+            <button type="button" class="btn btn-danger btn-sm hidden" id="btnPopoverRemoveParticipant">Remover da sala</button>
+          </div>
         </div>
       </div>
 
