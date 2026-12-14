@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "C.L.A.R.A. collaborative learning application"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi>=0.115,<0.116",
+    "fastapi>=0.115,<1",
     "alembic>=1.14,<2",
     "PyJWT>=2.10,<3",
     "pwdlib[argon2]>=0.2,<1",
@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<0.29",
+    "httpx2>=2,<3",
     "pytest>=8,<9",
 ]
 
