@@ -129,9 +129,13 @@ export function initRooms(app) {
       document.getElementById("topbarRoomSubtitle").innerHTML = `<span class="code-badge">${escapeHtml(State.room.code)}</span>`;
       renderRoom();
       requestAnimationFrame(() => {
-        if (window.innerWidth <= 960) setMobileTab("board");
-        if ((window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960) && window.matchMedia("(orientation: portrait)").matches) {
-          showToast("Gire o dispositivo e ative a Tela cheia em Opções da sala para melhor experiência.", "info");
+        const isMobile = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960;
+        if (isMobile) {
+          document.querySelector("#view-room .workspace")?.classList.add("sidebar-collapsed");
+          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "false");
+          if (window.matchMedia("(orientation: portrait)").matches) {
+            showToast("Gire o dispositivo e ative a Tela cheia em Opções da sala para melhor experiência.", "info");
+          }
         }
         resizeCanvasPreserve();
         connectBoard();
@@ -406,8 +410,28 @@ export function initRooms(app) {
     showToast(ok ? "Código copiado" : "Não foi possível copiar o código.", ok ? "success" : "error");
   });
 
-  document.getElementById("btnEnterCreatedRoom").addEventListener("click", () => switchView("room"));
-  document.getElementById("btnOpenActiveRoom").addEventListener("click", () => switchView("room"));
+  async function enterMobileLandscapeFullscreen() {
+    const isMobile = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960;
+    if (!isMobile) return;
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+      if (screen.orientation?.lock) {
+        await screen.orientation.lock("landscape");
+      }
+      setTimeout(() => resizeCanvasPreserve(), 150);
+    } catch {}
+  }
+
+  document.getElementById("btnEnterCreatedRoom").addEventListener("click", () => {
+    enterMobileLandscapeFullscreen();
+    switchView("room");
+  });
+  document.getElementById("btnOpenActiveRoom").addEventListener("click", () => {
+    enterMobileLandscapeFullscreen();
+    switchView("room");
+  });
   async function enterApprovedRoom() {
     if (!State.pendingRequest) return;
     const roomData = await ClaraAPI.lookupRoom(State.pendingRequest.code);
