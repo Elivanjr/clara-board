@@ -345,40 +345,80 @@ export function initBoard(app) {
   function floodFill(startX, startY, hex) {
     const x = Math.floor(startX);
     const y = Math.floor(startY);
+    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return;
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const data = img.data;
     const w = canvas.width;
     const h = canvas.height;
 
-    const idx = (y * w + x) * 4;
-    const tR = data[idx], tG = data[idx + 1], tB = data[idx + 2], tA = data[idx + 3];
+    const start = (y * w + x) * 4;
+    const tR = data[start], tG = data[start + 1], tB = data[start + 2], tA = data[start + 3];
     const num = parseInt(hex.slice(1), 16);
     const fR = (num >> 16) & 255, fG = (num >> 8) & 255, fB = num & 255;
+    const tolerance = 32;
+    const transparentTarget = tA <= 24;
+    const antialiasLimit = 200;
 
-    if (tR === fR && tG === fG && tB === fB && tA === 255) return;
+    if (!transparentTarget && tA === 255 && tR === fR && tG === fG && tB === fB) return;
 
-    const stack = [[x, y]];
     const visited = new Uint8Array(w * h);
+    const startPos = y * w + x;
+    const stack = [startPos];
+    visited[startPos] = 1;
+
+    const push = (cx, cy) => {
+      if (cx < 0 || cx >= w || cy < 0 || cy >= h) return;
+      const pos = cy * w + cx;
+      if (visited[pos]) return;
+      visited[pos] = 1;
+      stack.push(pos);
+    };
 
     while (stack.length) {
-      const [cx, cy] = stack.pop();
-      if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-      const pos = cy * w + cx;
-      if (visited[pos]) continue;
-
+      const pos = stack.pop();
       const p = pos * 4;
-      if (
-        Math.abs(data[p] - tR) <= 24 &&
-        Math.abs(data[p + 1] - tG) <= 24 &&
-        Math.abs(data[p + 2] - tB) <= 24 &&
-        Math.abs(data[p + 3] - tA) <= 24
+      const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
+      const cx = pos % w;
+      const cy = (pos - cx) / w;
+
+      if (transparentTarget) {
+        if (a <= 24) {
+          data[p] = fR;
+          data[p + 1] = fG;
+          data[p + 2] = fB;
+          data[p + 3] = 255;
+          push(cx + 1, cy);
+          push(cx - 1, cy);
+          push(cx, cy + 1);
+          push(cx, cy - 1);
+        } else if (a < 255) {
+          // Compõe o preenchimento por baixo do antialias do traço vizinho.
+          const alpha = a / 255;
+          data[p] = Math.round(r * alpha + fR * (1 - alpha));
+          data[p + 1] = Math.round(g * alpha + fG * (1 - alpha));
+          data[p + 2] = Math.round(b * alpha + fB * (1 - alpha));
+          data[p + 3] = 255;
+          if (a < antialiasLimit) {
+            push(cx + 1, cy);
+            push(cx - 1, cy);
+            push(cx, cy + 1);
+            push(cx, cy - 1);
+          }
+        }
+      } else if (
+        Math.abs(r - tR) <= tolerance &&
+        Math.abs(g - tG) <= tolerance &&
+        Math.abs(b - tB) <= tolerance &&
+        Math.abs(a - tA) <= tolerance
       ) {
-        visited[pos] = 1;
         data[p] = fR;
         data[p + 1] = fG;
         data[p + 2] = fB;
         data[p + 3] = 255;
-        stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+        push(cx + 1, cy);
+        push(cx - 1, cy);
+        push(cx, cy + 1);
+        push(cx, cy - 1);
       }
     }
     ctx.putImageData(img, 0, 0);
