@@ -110,6 +110,7 @@ export function initRooms(app) {
 
     const shell = document.getElementById("appShell");
     shell.classList.toggle("room-mode", view === "room");
+    shell.classList.toggle("auth-mode", view === "auth");
 
     const loggedIn = Boolean(State.user);
     document.getElementById("topbarUserBadge").classList.toggle("hidden", !loggedIn);

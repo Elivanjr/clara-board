@@ -1,8 +1,15 @@
     <main id="view-auth" class="auth-wrapper hidden">
       <section class="card auth-card" aria-labelledby="authHeading">
+        <div class="brand">
+          <div class="brand-heading">
+            <img class="brand-icon" src="/assets/favicon.png" alt="" aria-hidden="true" />
+            <span class="brand-wordmark">C.L.A.R.A.</span>
+          </div>
+          <span class="brand-subtitle">Plataforma de estudo colaborativo</span>
+        </div>
+
         <h1 id="authHeading" class="card-title">Acesse o C.L.A.R.A.</h1>
-        <p class="card-desc">Entre na sua conta ou realize seu cadastro para criar ou participar de salas de estudo
-          colaborativo.</p>
+        <p class="card-desc">Entre ou cadastre-se para criar e participar de salas de estudo.</p>
 
         <div id="authGlobalAlert" class="alert alert-danger hidden" role="alert">
           <span aria-hidden="true">!</span>
@@ -29,7 +36,7 @@
               placeholder="Digite sua senha" />
           </div>
 
-          <button type="submit" class="btn btn-primary" style="width: 100%;">Entrar no sistema</button>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Entrar</button>
         </form>
 
         <form id="panelRegister" class="hidden" role="tabpanel" aria-labelledby="tabRegister" novalidate>
