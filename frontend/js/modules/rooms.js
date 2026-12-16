@@ -269,7 +269,7 @@ export function initRooms(app) {
 
       document.getElementById("currentRoomHeading").textContent = State.room.name;
       document.getElementById("currentRoomCode").textContent = State.room.code;
-      document.getElementById("currentRoomCount").textContent = "até 4";
+      document.getElementById("currentRoomCount").textContent = `até ${State.room.max}`;
 
       const adminObj = State.room.participants.find((p) => p.isAdmin);
       document.getElementById("currentRoomAdminLabel").textContent = adminObj
@@ -324,8 +324,10 @@ export function initRooms(app) {
   document.getElementById("formCreateRoom").addEventListener("submit", (e) => {
     e.preventDefault();
     const input = document.getElementById("createRoomName");
+    const capacityInput = document.getElementById("createRoomCapacity");
     const err = document.getElementById("createRoomErr");
     const name = input.value.trim();
+    const capacity = Number(capacityInput.value);
     err.classList.add("hidden");
 
     if (State.room) {
@@ -343,6 +345,11 @@ export function initRooms(app) {
       err.classList.remove("hidden");
       return;
     }
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10) {
+      err.textContent = "Escolha um limite entre 1 e 10 participantes.";
+      err.classList.remove("hidden");
+      return;
+    }
 
     openModal({
       title: "Confirmar criação da sala",
@@ -351,7 +358,7 @@ export function initRooms(app) {
         <div class="preview-box" style="margin-top:0;">
           <div><strong>Nome:</strong> ${escapeHtml(name)}</div>
           <div><strong>Administrador:</strong> ${escapeHtml(State.user.name)}</div>
-          <div><strong>Capacidade máxima:</strong> 4 participantes</div>
+          <div><strong>Capacidade máxima:</strong> ${capacity} participantes</div>
         </div>
       `,
       buttons: [
@@ -363,7 +370,7 @@ export function initRooms(app) {
             closeModal();
             let created;
             try {
-              created = await ClaraAPI.createRoom(name, State.user);
+              created = await ClaraAPI.createRoom(name, capacity, State.user);
             } catch (error) {
               showToast(error.message || "Não foi possível criar a sala.", "error");
               return;

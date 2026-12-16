@@ -23,7 +23,7 @@ export const ClaraAPI = {
         "invalid email or password": "E-mail ou senha inválidos.",
         "email already registered": "Este e-mail já possui cadastro.",
         "room not found": "Sala inexistente ou indisponível.",
-        "room is full": "Esta sala já atingiu o limite de 4 participantes.",
+        "room is full": "Esta sala já atingiu o limite de participantes definido pelo administrador.",
         "user already owns or participates in a room": "Você já participa de uma sala ativa.",
         "a request already exists for this room": "Você já solicitou entrada nesta sala."
       };
@@ -82,6 +82,7 @@ export const ClaraAPI = {
       id: room.id,
       code: room.codigo || room.code,
       name: room.nome || room.name,
+      max: room.max_participantes ?? room.max ?? 4,
       adminId,
       participants: [],
       pendingRequests: [],
@@ -90,10 +91,10 @@ export const ClaraAPI = {
     };
   },
 
-  async createRoom(roomName, user) {
+  async createRoom(roomName, maxParticipantes, user) {
     const room = await this.request("/rooms", {
       method: "POST",
-      body: JSON.stringify({nome: roomName.trim()})
+      body: JSON.stringify({nome: roomName.trim(), max_participantes: maxParticipantes})
     });
     return this.mapRoom(room, user);
   },
@@ -104,7 +105,7 @@ export const ClaraAPI = {
 
   async lookupRoom(code) {
     const room = await this.request(`/rooms/${encodeURIComponent(code.trim().toUpperCase())}`);
-    return {id: room.id, code: room.codigo, name: room.nome, max: 4};
+    return {id: room.id, code: room.codigo, name: room.nome, max: room.max_participantes};
   },
 
   async requestJoin(code) {
