@@ -187,7 +187,9 @@ export const ClaraAPI = {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
       throw new Error("A lousa está reconectando. Tente novamente em instantes.");
     }
-    const clientId = crypto.randomUUID();
+    const clientId = (typeof crypto !== "undefined" && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     this.socket.send(JSON.stringify({type: "operation", client_id: clientId, operation}));
     return clientId;
   },

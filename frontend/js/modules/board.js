@@ -327,9 +327,11 @@ export function initBoard(app) {
 
   function getPos(e) {
     const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width ? canvas.width / rect.width : 1;
+    const scaleY = rect.height ? canvas.height / rect.height : 1;
     return {
-      x: Math.max(0, Math.min(canvas.width - 1, e.clientX - rect.left)),
-      y: Math.max(0, Math.min(canvas.height - 1, e.clientY - rect.top))
+      x: Math.max(0, Math.min(canvas.width - 1, (e.clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(canvas.height - 1, (e.clientY - rect.top) * scaleY))
     };
   }
 
@@ -511,8 +513,32 @@ export function initBoard(app) {
     }
   }
 
+  const viewport = document.getElementById("boardViewport");
+  const activePointers = new Map();
+  let gestureState = { scale: 1, panX: 0, panY: 0, lastDist: 0, lastMid: null };
+
+  function applyViewportTransform() {
+    if (!viewport) return;
+    viewport.style.transform = `translate(${gestureState.panX}px, ${gestureState.panY}px) scale(${gestureState.scale})`;
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
     if (!State.room) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      e.preventDefault();
+      if (State.board.isDrawing) {
+        State.board.isDrawing = false;
+        State.board.activeStrokeId = null;
+        State.board.previewPendingPoints = [];
+        renderBoardFromHistory();
+      }
+      const pts = [...activePointers.values()];
+      gestureState.lastDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      gestureState.lastMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      return;
+    }
+    if (activePointers.size > 2) return;
     if (!State.board.snapshotReady || !State.board.socket || State.board.socket.readyState !== WebSocket.OPEN) {
       showToast("Aguarde a conexão com a lousa antes de desenhar.", "error");
       return;
@@ -530,8 +556,9 @@ export function initBoard(app) {
       return;
     }
 
+    e.preventDefault();
     State.board.isDrawing = true;
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     State.board.startX = x;
     State.board.startY = y;
     State.board.lastPoint = {x, y};
@@ -568,6 +595,25 @@ export function initBoard(app) {
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointers.size === 2) {
+      e.preventDefault();
+      const pts = [...activePointers.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      if (gestureState.lastDist > 0 && gestureState.lastMid) {
+        const nextScale = Math.max(0.5, Math.min(3, gestureState.scale * (dist / gestureState.lastDist)));
+        gestureState.scale = nextScale;
+        gestureState.panX += mid.x - gestureState.lastMid.x;
+        gestureState.panY += mid.y - gestureState.lastMid.y;
+        applyViewportTransform();
+      }
+      gestureState.lastDist = dist;
+      gestureState.lastMid = mid;
+      return;
+    }
     if (!State.board.isDrawing) return;
     const {x, y} = getPos(e);
     const tool = State.board.tool;
@@ -600,6 +646,11 @@ export function initBoard(app) {
   });
 
   function endStroke(event) {
+    if (event) activePointers.delete(event.pointerId);
+    if (activePointers.size < 2) {
+      gestureState.lastDist = 0;
+      gestureState.lastMid = null;
+    }
     if (!State.board.isDrawing) return;
     const point = event ? getPos(event) : State.board.lastPoint;
     const tool = State.board.tool;

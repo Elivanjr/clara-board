@@ -45,10 +45,9 @@ export function initBoardElements(app) {
 
       el.innerHTML = `
         <div class="flashcard-header" title="Arraste para mover">
-          <span class="flashcard-tag">Flashcard</span>
+          <span class="flashcard-tag">${escapeHtml(fc.title)}</span>
           <button type="button" class="flashcard-del" aria-label="Excluir flashcard">✕</button>
         </div>
-        <div class="flashcard-title">${escapeHtml(fc.title)}</div>
         <div class="flashcard-body">${escapeHtml(fc.content)}</div>
       `;
 
@@ -208,10 +207,11 @@ export function initBoardElements(app) {
 
     try {
       const out = document.createElement("canvas");
-      const exportWidth = 1280;
-      const exportHeight = 720;
-      const scaleX = exportWidth / canvas.width;
-      const scaleY = exportHeight / canvas.height;
+      const scale = Math.max(1, Math.min(1280 / canvas.width, 1280 / canvas.height));
+      const exportWidth = Math.round(canvas.width * scale);
+      const exportHeight = Math.round(canvas.height * scale);
+      const scaleX = scale;
+      const scaleY = scale;
       out.width = exportWidth;
       out.height = exportHeight;
       const oCtx = out.getContext("2d");
@@ -260,7 +260,7 @@ export function initBoardElements(app) {
 
         oCtx.font = "600 11px Inter, sans-serif";
         oCtx.fillStyle = "#6D28D9";
-        oCtx.fillText("Flashcard", padding, 24);
+        drawWrappedText(oCtx, fc.title, padding, 24, maxTextWidth, 14, 1);
         oCtx.strokeStyle = "#E2E8F0";
         oCtx.setLineDash([3, 3]);
         oCtx.beginPath();
@@ -269,12 +269,9 @@ export function initBoardElements(app) {
         oCtx.stroke();
         oCtx.setLineDash([]);
 
-        oCtx.font = "700 12px Inter, sans-serif";
-        oCtx.fillStyle = "#18132E";
-        drawWrappedText(oCtx, fc.title, padding, 52, maxTextWidth, 15, 2);
         oCtx.font = "12px Inter, sans-serif";
         oCtx.fillStyle = "#334155";
-        drawWrappedText(oCtx, fc.content, padding, 72, maxTextWidth, 15, 2);
+        drawWrappedText(oCtx, fc.content, padding, 52, maxTextWidth, 15, 3);
         oCtx.restore();
       });
 
