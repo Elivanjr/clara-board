@@ -31,7 +31,8 @@ as regras de negócio numeradas:
 - As regras de negócio específicas são declaradas na seção do caso de
     uso correspondente e identificadas por `RN01` a `RN40`.
 - A decisão temporária de validar inicialmente com um participante não
-    altera os requisitos finais de colaboração entre até quatro usuários.
+    altera os requisitos finais de colaboração em salas com capacidade
+    definida pelo criador, limitada a dez participantes.
 
 ------------------------------------------------------------------------
 
@@ -67,9 +68,9 @@ o usuário torna-se seu administrador.
 pode editar ou excluir a própria sala.
 - RN04: a exclusão da sala é
 definitiva e torna indisponíveis seus conteúdos associados.
-- RN05: uma
-sala comporta no máximo quatro participantes, incluindo o
-administrador.
+- RN05: o criador
+define a capacidade da sala no momento da criação, entre um e dez
+participantes, incluindo o administrador.
 - RN06: cada sala possui um código único de
 identificação.
 - RN07: se o administrador sair da sala, ela será
@@ -192,7 +193,8 @@ administrada pelo usuário.
 - RN12: no escopo inicial, cada usuário pode
 participar de, no máximo, uma sala por vez.
 - RN13: uma sala comporta no
-máximo quatro participantes, incluindo o administrador.
+máximo dez participantes, incluindo o administrador, respeitando a
+capacidade definida na criação.
 - RN14: um
 participante removido perde o acesso à sala imediatamente.
 - RN15: o
@@ -635,7 +637,7 @@ caracteres.**
 | RN02 | O usuário que cria uma sala torna-se seu administrador. |
 | RN03 | Somente o administrador pode editar ou excluir sua sala. |
 | RN04 | A exclusão da sala é definitiva e torna indisponíveis seus conteúdos associados. |
-| RN05 | Uma sala comporta no máximo quatro participantes, incluindo o administrador. |
+| RN05 | O criador define a capacidade da sala na criação, entre um e dez participantes, incluindo o administrador. |
 | RN06 | Cada sala possui um código único de identificação. |
 | RN07 | Se o administrador sair da sala, ela será encerrada e excluída permanentemente. |
 | RN08 | O administrador pode aprovar ou recusar solicitações de entrada em sua sala. |
@@ -643,7 +645,7 @@ caracteres.**
 | RN10 | Todos os participantes podem visualizar quem está conectado à sala naquele momento. |
 | RN11 | As permissões administrativas são restritas à sala administrada pelo usuário. |
 | RN12 | No escopo inicial, cada usuário pode participar de, no máximo, uma sala por vez. |
-| RN13 | Uma sala comporta no máximo quatro participantes, incluindo o administrador. |
+| RN13 | Uma sala comporta no máximo dez participantes, incluindo o administrador, respeitando a capacidade definida na criação. |
 | RN14 | Um participante removido perde o acesso à sala imediatamente. |
 | RN15 | Cada sala possui apenas um administrador. |
 | RN16 | Quando o administrador sai, a sala é excluída permanentemente. |
