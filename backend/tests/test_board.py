@@ -155,6 +155,52 @@ def test_board_rejects_invalid_operation_without_persisting_it():
     assert client.get(f"/rooms/{room['id']}/board/operations", headers=member).json() == []
 
 
+def test_flashcard_can_be_created_and_edited_inline():
+    client = TestClient(app)
+    room, _admin, _admin_token, member, member_token = room_with_member(client)
+    add_operation = {
+        "tool": "flashcard",
+        "action": "add",
+        "card_id": "card-1",
+        "position": {"x": 0.5, "y": 0.5},
+        "title": "",
+        "content": "",
+        "accent": "#EC4899",
+    }
+    update_operation = {
+        "tool": "flashcard",
+        "action": "update",
+        "card_id": "card-1",
+        "position": {"x": 0.5, "y": 0.5},
+        "title": "Load Balancer",
+        "content": "Distribui o tráfego entre vários recursos.",
+        "accent": "#EC4899",
+    }
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as socket:
+        assert socket.receive_json() == {"type": "board_snapshot", "operations": []}
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": add_operation})
+        added = socket.receive_json()
+        assert added["type"] == "board_operation"
+        assert added["operation"]["operation"] == add_operation
+
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": update_operation})
+        updated = socket.receive_json()
+        assert updated["type"] == "board_operation"
+        assert updated["operation"]["operation"] == update_operation
+
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {**update_operation, "title": "x" * 51},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+    history = client.get(f"/rooms/{room['id']}/board/operations", headers=member)
+    assert history.status_code == 200
+    assert [entry["operation"] for entry in history.json()] == [add_operation, update_operation]
+
+
 def test_undo_redo_are_limited_to_authors_and_follow_lifo_order():
     client = TestClient(app)
     room, _admin, admin_token, _member, member_token = room_with_member(client)
@@ -236,3 +282,92 @@ def test_board_history_requires_room_membership():
         with client.websocket_connect(f"/rooms/{room['id']}/board?token={outsider_token}"):
             pass
     assert closed.value.code == 4403
+
+
+def test_gradient_brush_shape_update_and_flashcard_resize_are_persisted():
+    client = TestClient(app)
+    room, _admin, _admin_token, member, member_token = room_with_member(client)
+    gradient_operation = {
+        "tool": "brush",
+        "points": [{"x": 0.1, "y": 0.1}, {"x": 0.3, "y": 0.3}],
+        "color": "#1E1E24",
+        "size": 4,
+        "gradient": True,
+        "color_b": "#E11D48",
+    }
+    resize_operation = {
+        "tool": "flashcard",
+        "action": "update",
+        "card_id": "card-1",
+        "position": {"x": 0.2, "y": 0.2},
+        "width": 0.35,
+        "height": 0.25,
+    }
+    shape_operation = {
+        "tool": "shape",
+        "shape": "rect",
+        "start": {"x": 0.1, "y": 0.1},
+        "end": {"x": 0.3, "y": 0.3},
+        "color": "#2563EB",
+        "size": 3,
+    }
+    shape_update = {
+        "tool": "shape_update",
+        "target_id": 1,
+        "start": {"x": 0.2, "y": 0.2},
+        "end": {"x": 0.5, "y": 0.6},
+    }
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as socket:
+        assert socket.receive_json() == {"type": "board_snapshot", "operations": []}
+
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {**gradient_operation, "color_b": None},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+        socket.send_json({
+            "type": "board_preview",
+            "client_id": str(uuid4()),
+            "sequence": 0,
+            "operation": {
+                "tool": "brush",
+                "points": [{"x": 0.1, "y": 0.1}],
+                "color": "#1E1E24",
+                "size": 0.01,
+                "gradient": True,
+            },
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+        for operation in (gradient_operation, resize_operation):
+            socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": operation})
+            event = socket.receive_json()
+            assert event["type"] == "board_operation"
+            assert event["operation"]["operation"] == operation
+
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": shape_operation})
+        shape_event = socket.receive_json()
+        assert shape_event["type"] == "board_operation"
+        assert shape_event["operation"]["operation"] == shape_operation
+        shape_update["target_id"] = shape_event["operation"]["id"]
+
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": shape_update})
+        update_event = socket.receive_json()
+        assert update_event["operation"]["operation"] == shape_update
+
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {**resize_operation, "width": 1.2},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+    history = client.get(f"/rooms/{room['id']}/board/operations", headers=member)
+    assert history.status_code == 200
+    operations = [entry["operation"] for entry in history.json()]
+    assert operations[0:2] == [gradient_operation, resize_operation]
+    assert operations[2] == shape_operation
+    assert operations[3] == shape_update

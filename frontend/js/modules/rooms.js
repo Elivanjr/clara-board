@@ -111,6 +111,7 @@ export function initRooms(app) {
     const shell = document.getElementById("appShell");
     shell.classList.toggle("room-mode", view === "room");
     shell.classList.toggle("auth-mode", view === "auth");
+    shell.classList.toggle("lobby-mode", view === "lobby");
 
     const loggedIn = Boolean(State.user);
     document.getElementById("topbarUserBadge").classList.toggle("hidden", !loggedIn);
@@ -123,6 +124,10 @@ export function initRooms(app) {
     if (loggedIn) {
       document.getElementById("topbarUserName").textContent = State.user.name;
       document.getElementById("topbarUserInitials").textContent = getInitials(State.user.name);
+      const lobbyUserName = document.getElementById("lobbyUserName");
+      const lobbyUserInitials = document.getElementById("lobbyUserInitials");
+      if (lobbyUserName) lobbyUserName.textContent = State.user.name;
+      if (lobbyUserInitials) lobbyUserInitials.textContent = getInitials(State.user.name);
     }
 
     if (view === "room" && State.room) {
@@ -130,13 +135,14 @@ export function initRooms(app) {
       document.getElementById("topbarRoomSubtitle").innerHTML = `<span class="code-badge">${escapeHtml(State.room.code)}</span>`;
       renderRoom();
       requestAnimationFrame(() => {
+        if (window.innerWidth <= 960) {
+          document.querySelector("#view-room .workspace")?.classList.remove("sidebar-collapsed");
+          setMobileTab("board");
+          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "true");
+        }
         const isMobile = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960;
-        if (isMobile) {
-          document.querySelector("#view-room .workspace")?.classList.add("sidebar-collapsed");
-          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "false");
-          if (window.matchMedia("(orientation: portrait)").matches) {
-            showToast("Gire o dispositivo e ative a Tela cheia em Opções da sala para melhor experiência.", "info");
-          }
+        if (isMobile && window.matchMedia("(orientation: portrait)").matches) {
+          showToast("Gire o dispositivo e ative a Tela cheia em Opções da sala para melhor experiência.", "info");
         }
         resizeCanvasPreserve();
         connectBoard();
@@ -236,7 +242,7 @@ export function initRooms(app) {
     }
   });
 
-  document.getElementById("btnLogout").addEventListener("click", () => {
+  function performLogout() {
     disconnectBoard();
     ClaraAPI.clearSession();
     sessionStorage.removeItem("clara-room");
@@ -247,7 +253,10 @@ export function initRooms(app) {
     State.pendingRequest = null;
     switchView("auth");
     showToast("Você saiu da sua conta.");
-  });
+  }
+
+  document.getElementById("btnLogout").addEventListener("click", performLogout);
+  document.getElementById("btnLobbyLogout")?.addEventListener("click", performLogout);
 
   document.getElementById("btnGoLobby").addEventListener("click", () => switchView("lobby"));
   document.getElementById("brandHomeLink").addEventListener("click", (e) => {
@@ -381,10 +390,10 @@ export function initRooms(app) {
             State.pendingRequest = null;
             input.value = "";
             clearBoardCompletely(false);
-            document.getElementById("createdRoomCodeDisplay").textContent = created.code;
-            document.getElementById("createdRoomResult").classList.remove("hidden");
             renderLobby();
             showToast(`Sala "${created.name}" criada! Código: ${created.code}`, "success");
+            enterMobileLandscapeFullscreen();
+            switchView("room");
           }
         }
       ]
@@ -412,12 +421,6 @@ export function initRooms(app) {
     return ok;
   }
 
-  document.getElementById("btnCopyCreatedCode").addEventListener("click", async () => {
-    if (!State.room) return;
-    const ok = await copyText(State.room.code);
-    showToast(ok ? "Código copiado" : "Não foi possível copiar o código.", ok ? "success" : "error");
-  });
-
   async function enterMobileLandscapeFullscreen() {
     const isMobile = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960;
     if (!isMobile) return;
@@ -432,10 +435,6 @@ export function initRooms(app) {
     } catch {}
   }
 
-  document.getElementById("btnEnterCreatedRoom").addEventListener("click", () => {
-    enterMobileLandscapeFullscreen();
-    switchView("room");
-  });
   document.getElementById("btnOpenActiveRoom").addEventListener("click", () => {
     enterMobileLandscapeFullscreen();
     switchView("room");

@@ -85,11 +85,12 @@ encerrada e excluída permanentemente.
 
 ### Variante 1a --- Inserir sala
 
-1a.1 \[IN\] O usuário fornece o nome da sala.
+1a.1 \[IN\] O usuário fornece o nome da sala e a capacidade máxima de
+participantes.
 1a.2 \[OUT\] O sistema apresenta os dados informados para confirmação.
 1a.3 \[IN\] O usuário confirma a criação da sala.
-1a.4 \[OUT\] O sistema apresenta a sala criada, seu código único e
-informa que o usuário é seu administrador.
+1a.4 \[OUT\] O sistema cria a sala com seu código único, informa que o
+usuário é seu administrador e o coloca automaticamente dentro da sala.
 
 ### Variante 1b --- Consultar sala
 
@@ -404,9 +405,14 @@ dimensões, cor e demais propriedades visuais disponíveis.
 
 ### Variante 3e --- Criar flashcard
 
-3e.1 \[IN\] O participante fornece o conteúdo e as propriedades visuais
-do flashcard.
-3e.2 O fluxo retorna ao passo 4.
+3e.1 \[IN\] O participante escolhe a ferramenta de flashcard e indica um
+ponto qualquer da lousa para posicionar o cartão.
+3e.2 \[OUT\] O sistema posiciona o flashcard no ponto escolhido, com os
+campos de título e conteúdo editáveis diretamente na lousa.
+3e.3 \[IN\] O participante edita o título ou o conteúdo e confirma com
+Enter ou ao clicar fora do cartão; a quebra de linha é automática.
+3e.4 \[IN\] O participante pode mover o flashcard pela fita colorida.
+3e.5 O fluxo retorna ao passo 4.
 
 ### Variante 3f --- Desfazer ou refazer alteração
 

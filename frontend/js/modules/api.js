@@ -87,7 +87,8 @@ export const ClaraAPI = {
       participants: [],
       pendingRequests: [],
       messages: [],
-      flashcards: []
+      flashcards: [],
+      shapes: []
     };
   },
 

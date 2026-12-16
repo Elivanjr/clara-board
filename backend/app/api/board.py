@@ -6,7 +6,7 @@ from uuid import UUID
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -54,6 +54,14 @@ class BrushOperation(BaseModel):
     points: list[Point] = Field(min_length=2, max_length=4096)
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    gradient: bool = False
+    color_b: str | None = Field(default=None, pattern=HEX_COLOR)
+
+    @model_validator(mode="after")
+    def validate_gradient(self):
+        if self.gradient and self.color_b is None:
+            raise ValueError("gradient brush requires color_b")
+        return self
 
 
 class ShapeOperation(BaseModel):
@@ -76,12 +84,22 @@ class FillOperation(BaseModel):
 class FlashcardOperation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tool: Literal["flashcard"]
-    action: Literal["add", "move", "delete"]
+    action: Literal["add", "move", "delete", "update"]
     card_id: str = Field(min_length=1, max_length=64)
     position: Point
     title: str | None = Field(default=None, max_length=50)
     content: str | None = Field(default=None, max_length=160)
     accent: str = Field(default="#EC4899", pattern=HEX_COLOR)
+    width: float | None = Field(default=None, gt=0, le=1)
+    height: float | None = Field(default=None, gt=0, le=1)
+
+
+class ShapeUpdateOperation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tool: Literal["shape_update"]
+    target_id: int = Field(gt=0)
+    start: Point
+    end: Point
 
 
 class HistoryOperation(BaseModel):
@@ -97,6 +115,14 @@ class BrushPreviewOperation(BaseModel):
     points: list[Point] = Field(min_length=1, max_length=256)
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    gradient: bool = False
+    color_b: str | None = Field(default=None, pattern=HEX_COLOR)
+
+    @model_validator(mode="after")
+    def validate_gradient(self):
+        if self.gradient and self.color_b is None:
+            raise ValueError("gradient brush requires color_b")
+        return self
 
 
 class ShapePreviewOperation(BaseModel):
@@ -110,7 +136,7 @@ class ShapePreviewOperation(BaseModel):
 
 
 BoardOperationInput = Annotated[
-    BrushOperation | ShapeOperation | FillOperation | FlashcardOperation | HistoryOperation,
+    BrushOperation | ShapeOperation | FillOperation | FlashcardOperation | ShapeUpdateOperation | HistoryOperation,
     Field(discriminator="tool"),
 ]
 
@@ -237,7 +263,7 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                         "client_id": str(preview.client_id),
                         "sequence": preview.sequence,
                         "usuario_id": user_id,
-                        "operation": preview.operation.model_dump(mode="json"),
+                        "operation": preview.operation.model_dump(mode="json", exclude_unset=True),
                     }
                     await presence.broadcast(room_id, preview_event)
                     event_bus.publish({"type": BOARD_PREVIEW_EVENT, "room_id": room_id, "message": preview_event})
@@ -306,7 +332,7 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                         sala_id=room_id,
                         usuario_id=user_id,
                         client_id=str(message.client_id),
-                        operacao=message.operation.model_dump(mode="json"),
+                        operacao=message.operation.model_dump(mode="json", exclude_unset=True),
                     )
                     db.add(row)
                     db.commit()
