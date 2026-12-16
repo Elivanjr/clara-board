@@ -15,7 +15,7 @@ def account(client, label):
 def room_with_member(client):
     admin, admin_token = account(client, "chat-admin")
     member, member_token = account(client, "chat-member")
-    room = client.post("/rooms", json={"nome": "Sala do chat"}, headers=admin).json()
+    room = client.post("/rooms", json={"nome": "Sala do chat", "max_participantes": 4}, headers=admin).json()
     request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()
     client.post(f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=true", headers=admin)
     return room, admin, admin_token, member, member_token

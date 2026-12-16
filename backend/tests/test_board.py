@@ -17,7 +17,7 @@ def account(client, label):
 def room_with_member(client):
     admin, admin_token = account(client, "board-admin")
     member, member_token = account(client, "board-member")
-    room = client.post("/rooms", json={"nome": "Sala da lousa"}, headers=admin).json()
+    room = client.post("/rooms", json={"nome": "Sala da lousa", "max_participantes": 4}, headers=admin).json()
     request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()
     client.post(
         f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=true",
@@ -65,7 +65,7 @@ def test_board_operations_are_persisted_idempotent_and_scoped_to_room():
         assert [entry["client_id"] for entry in snapshot["operations"]] == [client_id]
 
     other_admin, _ = account(client, "other-board-admin")
-    other_room = client.post("/rooms", json={"nome": "Outra sala"}, headers=other_admin).json()
+    other_room = client.post("/rooms", json={"nome": "Outra sala", "max_participantes": 4}, headers=other_admin).json()
     assert client.get(f"/rooms/{other_room['id']}/board/operations", headers=other_admin).json() == []
     assert client.get(f"/rooms/{other_room['id']}/board/operations", headers=member).status_code == 403
 

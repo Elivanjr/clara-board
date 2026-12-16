@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -10,6 +10,7 @@ class Room(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     codigo: Mapped[str] = mapped_column(String(12), unique=True, nullable=False, index=True)
     nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    max_participantes: Mapped[int] = mapped_column(Integer, nullable=False, default=4)
 
 
 class Participation(Base):

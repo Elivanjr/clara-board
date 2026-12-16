@@ -19,13 +19,14 @@ def test_room_creation_request_approval_and_admin_crud():
     admin = account(client, "admin")
     guest = account(client, "guest")
 
-    room_response = client.post("/rooms", json={"nome": "Grupo de estudos"}, headers=admin)
+    room_response = client.post("/rooms", json={"nome": "Grupo de estudos", "max_participantes": 5}, headers=admin)
     assert room_response.status_code == 201
     room = room_response.json()
     assert room["nome"] == "Grupo de estudos"
+    assert room["max_participantes"] == 5
     assert len(room["codigo"]) == 12
     assert client.get(f"/rooms/{room['codigo'].upper()}", headers=guest).status_code == 200
-    assert client.post("/rooms", json={"nome": "Outra"}, headers=admin).status_code == 409
+    assert client.post("/rooms", json={"nome": "Outra", "max_participantes": 4}, headers=admin).status_code == 409
     assert client.get(f"/rooms/{room['codigo']}", headers=guest).status_code == 200
 
     request = client.post(f"/rooms/{room['codigo'].upper()}/requests", headers=guest)
@@ -39,7 +40,7 @@ def test_room_creation_request_approval_and_admin_crud():
     decision = client.post(f"/rooms/{room['id']}/requests/{request_id}/decision?approve=true", headers=admin)
     assert decision.status_code == 200
     assert decision.json()["status"] == "aprovada"
-    assert client.post("/rooms", json={"nome": "Outra"}, headers=guest).status_code == 409
+    assert client.post("/rooms", json={"nome": "Outra", "max_participantes": 4}, headers=guest).status_code == 409
 
     updated = client.patch(f"/rooms/{room['id']}", json={"nome": "Novo nome"}, headers=admin)
     assert updated.status_code == 200
@@ -54,7 +55,7 @@ def test_user_can_restore_only_their_active_room_after_login():
     admin = account(client, "restore-admin")
     participant = account(client, "restore-participant")
     outsider = account(client, "restore-outsider")
-    room = client.post("/rooms", json={"nome": "Sala restaurada"}, headers=admin).json()
+    room = client.post("/rooms", json={"nome": "Sala restaurada", "max_participantes": 4}, headers=admin).json()
 
     assert client.get("/rooms/me/active").status_code == 401
     assert client.get("/rooms/me/active", headers=outsider).status_code == 404
@@ -65,6 +66,7 @@ def test_user_can_restore_only_their_active_room_after_login():
         "id": room["id"],
         "codigo": room["codigo"],
         "nome": room["nome"],
+        "max_participantes": 4,
         "papel": "administrador",
     }
 
@@ -89,7 +91,7 @@ def test_participant_can_read_only_their_join_request_status():
     admin = account(client, "status-admin")
     applicant = account(client, "status-applicant")
     other = account(client, "status-other")
-    room = client.post("/rooms", json={"nome": "Status de entrada"}, headers=admin).json()
+    room = client.post("/rooms", json={"nome": "Status de entrada", "max_participantes": 4}, headers=admin).json()
 
     assert client.get(f"/rooms/{room['id']}/requests/me", headers=applicant).status_code == 404
     request = client.post(f"/rooms/{room['codigo']}/requests", headers=applicant).json()
@@ -107,7 +109,7 @@ def test_participant_can_read_only_their_join_request_status():
     assert client.get(f"/rooms/{room['id']}/requests/me", headers=applicant).json()["status"] == "aprovada"
 
     second_admin = account(client, "status-admin-second")
-    second_room = client.post("/rooms", json={"nome": "Outra sala"}, headers=second_admin).json()
+    second_room = client.post("/rooms", json={"nome": "Outra sala", "max_participantes": 4}, headers=second_admin).json()
     rejected_request = client.post(f"/rooms/{second_room['codigo']}/requests", headers=other).json()
     rejected = client.post(
         f"/rooms/{second_room['id']}/requests/{rejected_request['id']}/decision?approve=false",
@@ -117,13 +119,13 @@ def test_participant_can_read_only_their_join_request_status():
     assert client.get(f"/rooms/{second_room['id']}/requests/me", headers=other).json()["status"] == "recusada"
 
 
-def test_room_rejects_join_request_when_four_participants_are_already_members():
+def test_room_rejects_join_request_when_configured_capacity_is_full():
     client = TestClient(app)
     admin = account(client, "admin")
-    members = [account(client, f"member{index}") for index in range(4)]
-    room = client.post("/rooms", json={"nome": "Sala cheia"}, headers=admin).json()
+    members = [account(client, f"member{index}") for index in range(3)]
+    room = client.post("/rooms", json={"nome": "Sala cheia", "max_participantes": 3}, headers=admin).json()
 
-    for member in members[:3]:
+    for member in members[:2]:
         request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()
         response = client.post(
             f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=true",
@@ -131,17 +133,32 @@ def test_room_rejects_join_request_when_four_participants_are_already_members():
         )
         assert response.status_code == 200
 
-    full_request = client.post(f"/rooms/{room['codigo']}/requests", headers=members[3])
+    full_request = client.post(f"/rooms/{room['codigo']}/requests", headers=members[2])
     assert full_request.status_code == 409
     assert full_request.json()["detail"] == "room is full"
 
 
-def test_concurrent_approvals_cannot_exceed_four_participants():
+def test_room_capacity_must_be_between_one_and_ten():
+    client = TestClient(app)
+    admin = account(client, "capacity-admin")
+
+    too_small = client.post("/rooms", json={"nome": "Sala inválida", "max_participantes": 0}, headers=admin)
+    assert too_small.status_code == 422
+
+    too_large = client.post("/rooms", json={"nome": "Sala inválida", "max_participantes": 11}, headers=admin)
+    assert too_large.status_code == 422
+
+    max_room = client.post("/rooms", json={"nome": "Sala máxima", "max_participantes": 10}, headers=admin)
+    assert max_room.status_code == 201
+    assert max_room.json()["max_participantes"] == 10
+
+
+def test_concurrent_approvals_cannot_exceed_configured_capacity():
     client = TestClient(app)
     admin = account(client, "admin")
-    room = client.post("/rooms", json={"nome": "Última vaga"}, headers=admin).json()
+    room = client.post("/rooms", json={"nome": "Última vaga", "max_participantes": 3}, headers=admin).json()
 
-    existing_members = [account(client, f"existing{index}") for index in range(2)]
+    existing_members = [account(client, f"existing{index}") for index in range(1)]
     applicants = [account(client, f"applicant{index}") for index in range(2)]
     for member in existing_members:
         request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()

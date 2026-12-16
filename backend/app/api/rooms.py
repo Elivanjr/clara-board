@@ -21,7 +21,12 @@ from app.services.event_bus import event_bus
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
 
-class RoomInput(BaseModel):
+class RoomCreateInput(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+    max_participantes: int = Field(ge=1, le=10)
+
+
+class RoomUpdateInput(BaseModel):
     nome: str = Field(min_length=1, max_length=120)
 
 
@@ -30,12 +35,14 @@ class RoomView(BaseModel):
     id: int
     codigo: str
     nome: str
+    max_participantes: int
 
 
 class ActiveRoomView(BaseModel):
     id: int
     codigo: str
     nome: str
+    max_participantes: int
     papel: str
 
 
@@ -72,11 +79,15 @@ def require_admin(db: Session, room_id: int, user_id: int):
 
 
 @router.post("", response_model=RoomView, status_code=status.HTTP_201_CREATED)
-def create_room(data: RoomInput, user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
+def create_room(data: RoomCreateInput, user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
     # Cria a sala e a participação administrativa do usuário.
     if current_user_room(db, user.id):
         raise HTTPException(status_code=409, detail="user already owns or participates in a room")
-    room = Room(codigo=secrets.token_hex(6), nome=data.nome.strip())
+    room = Room(
+        codigo=secrets.token_hex(6),
+        nome=data.nome.strip(),
+        max_participantes=data.max_participantes,
+    )
     db.add(room)
     db.flush()
     db.add(Participation(sala_id=room.id, usuario_id=user.id, papel="administrador"))
@@ -98,7 +109,13 @@ def get_my_active_room(user: Annotated[User, Depends(get_current_user)], db: Ann
     room = db.get(Room, participation.sala_id)
     if room is None:
         raise HTTPException(status_code=404, detail="active room not found")
-    return ActiveRoomView(id=room.id, codigo=room.codigo, nome=room.nome, papel=participation.papel)
+    return ActiveRoomView(
+        id=room.id,
+        codigo=room.codigo,
+        nome=room.nome,
+        max_participantes=room.max_participantes,
+        papel=participation.papel,
+    )
 
 
 @router.get("/{codigo}", response_model=RoomView)
@@ -110,7 +127,7 @@ def get_room(codigo: str, user: Annotated[User, Depends(get_current_user)], db: 
 
 
 @router.patch("/{room_id}", response_model=RoomView)
-def update_room(room_id: int, data: RoomInput, user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
+def update_room(room_id: int, data: RoomUpdateInput, user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
     room = db.get(Room, room_id)
     if room is None:
         raise HTTPException(status_code=404, detail="room not found")
@@ -225,7 +242,7 @@ def request_join(codigo: str, user: Annotated[User, Depends(get_current_user)], 
         raise HTTPException(status_code=404, detail="room not found")
     if current_user_room(db, user.id):
         raise HTTPException(status_code=409, detail="user already owns or participates in a room")
-    if room_count(db, room.id) >= 4:
+    if room_count(db, room.id) >= room.max_participantes:
         raise HTTPException(status_code=409, detail="room is full")
     request = JoinRequest(sala_id=room.id, usuario_id=user.id)
     db.add(request)
@@ -294,7 +311,7 @@ def decide_request(room_id: int, request_id: int, approve: bool, user: Annotated
     if approve:
         if current_user_room(db, request.usuario_id):
             raise HTTPException(status_code=409, detail="requester already owns or participates in a room")
-        if room_count(db, room_id) >= 4:
+        if room_count(db, room_id) >= room.max_participantes:
             raise HTTPException(status_code=409, detail="room is full")
         db.add(Participation(sala_id=room_id, usuario_id=request.usuario_id, papel="participante"))
         request.status = "aprovada"
