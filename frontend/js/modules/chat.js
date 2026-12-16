@@ -44,6 +44,11 @@ export function initChat(app) {
       } else if (event.type === "chat_message") {
         State.room.messages.push(mapMessage(event.message));
         renderChat();
+        const mtabChat = document.getElementById("mtabChat");
+        const badge = document.getElementById("mtabChatBadge");
+        if (badge && mtabChat && window.innerWidth <= 960 && mtabChat.getAttribute("aria-selected") !== "true") {
+          badge.classList.remove("hidden");
+        }
       } else if (event.type === "error") {
         chatErr.textContent = event.detail || "A mensagem não foi enviada.";
         chatErr.classList.remove("hidden");

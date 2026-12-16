@@ -129,6 +129,10 @@ export function initRooms(app) {
       document.getElementById("topbarRoomSubtitle").innerHTML = `<span class="code-badge">${escapeHtml(State.room.code)}</span>`;
       renderRoom();
       requestAnimationFrame(() => {
+        if (window.innerWidth <= 960) setMobileTab("board");
+        if ((window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960) && window.matchMedia("(orientation: portrait)").matches) {
+          showToast("Gire o dispositivo e ative a Tela cheia em Opções da sala para melhor experiência.", "info");
+        }
         resizeCanvasPreserve();
         connectBoard();
         connectChat(State.room.id);
@@ -375,10 +379,31 @@ export function initRooms(app) {
     });
   });
 
-  document.getElementById("btnCopyCreatedCode").addEventListener("click", () => {
+  async function copyText(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    return ok;
+  }
+
+  document.getElementById("btnCopyCreatedCode").addEventListener("click", async () => {
     if (!State.room) return;
-    navigator.clipboard?.writeText(State.room.code);
-    showToast("Código copiado", "success");
+    const ok = await copyText(State.room.code);
+    showToast(ok ? "Código copiado" : "Não foi possível copiar o código.", ok ? "success" : "error");
   });
 
   document.getElementById("btnEnterCreatedRoom").addEventListener("click", () => switchView("room"));
@@ -586,9 +611,20 @@ export function initRooms(app) {
 
   async function refreshRoomData(roomId) {
     if (!State.room || State.room.id !== roomId) return;
-    State.room.participants = await ClaraAPI.listParticipants(roomId);
-    if (isAdmin()) State.room.pendingRequests = await ClaraAPI.listJoinRequests(roomId);
-    renderParticipants();
+    try {
+      State.room.participants = await ClaraAPI.listParticipants(roomId);
+      if (isAdmin()) State.room.pendingRequests = await ClaraAPI.listJoinRequests(roomId);
+      renderParticipants();
+    } catch (err) {
+      if (err?.status === 403 || err?.status === 404) {
+        sessionStorage.removeItem("clara-room");
+        State.room = null;
+        disconnectBoard();
+        disconnectChat();
+        app.switchView("lobby");
+        showToast("O acesso a esta sala foi encerrado.", "error");
+      }
+    }
   }
 
   function showJoinRequestNotice(req, room) {
@@ -730,10 +766,51 @@ export function initRooms(app) {
     }
   }
 
-  document.getElementById("btnCopyRoomCode").addEventListener("click", () => {
+  const btnRoomOptions = document.getElementById("btnRoomOptions");
+  const roomOptionsDropdown = document.getElementById("roomOptionsDropdown");
+  if (btnRoomOptions && roomOptionsDropdown) {
+    btnRoomOptions.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = !roomOptionsDropdown.classList.toggle("hidden");
+      btnRoomOptions.setAttribute("aria-expanded", String(isOpen));
+    });
+    roomOptionsDropdown.addEventListener("click", () => {
+      roomOptionsDropdown.classList.add("hidden");
+      btnRoomOptions.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#topbarRoomControls")) {
+        roomOptionsDropdown.classList.add("hidden");
+        btnRoomOptions.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  document.getElementById("btnToggleFullscreen")?.addEventListener("click", async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+      setTimeout(() => resizeCanvasPreserve(), 150);
+    } catch {
+      showToast("Tela cheia não suportada neste navegador.", "error");
+    }
+  });
+
+  document.getElementById("btnCopyRoomCode").addEventListener("click", async () => {
     if (!State.room) return;
-    navigator.clipboard?.writeText(State.room.code);
-    showToast(`Código ${State.room.code} copiado!`, "success");
+    const ok = await copyText(State.room.code);
+    showToast(ok ? `Código ${State.room.code} copiado!` : "Não foi possível copiar o código.", ok ? "success" : "error");
+  });
+
+  window.addEventListener("orientationchange", () => {
+    if (!State.room || document.getElementById("view-room").classList.contains("hidden")) return;
+    if (window.matchMedia("(orientation: landscape)").matches && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    setTimeout(() => resizeCanvasPreserve(), 150);
   });
 
   const mtabBoard = document.getElementById("mtabBoard");
@@ -756,6 +833,7 @@ export function initRooms(app) {
       if (tab === "board") {
         mtabBoard.setAttribute("aria-selected", "true");
         sSec.classList.add("mobile-hidden");
+        requestAnimationFrame(() => resizeCanvasPreserve());
       } else if (tab === "people") {
         mtabPeople.setAttribute("aria-selected", "true");
         bSec.classList.add("mobile-hidden");
@@ -764,6 +842,7 @@ export function initRooms(app) {
         mtabChat.setAttribute("aria-selected", "true");
         bSec.classList.add("mobile-hidden");
         pSub.classList.add("hidden");
+        document.getElementById("mtabChatBadge")?.classList.add("hidden");
       }
     }
   }

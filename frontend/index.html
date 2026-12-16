@@ -56,11 +56,15 @@
       </div>
 
       <div class="topbar-right">
-        <div id="topbarRoomControls" style="display:flex; align-items:center; gap:8px;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnCopyRoomCode">Copiar código</button>
-          <button type="button" class="btn btn-secondary btn-sm admin-only" id="btnRoomEditName">Editar nome</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btnExportPng">Exportar PNG</button>
-          <button type="button" class="btn btn-danger btn-sm" id="btnLeaveOrCloseRoom">Encerrar sala</button>
+        <div id="topbarRoomControls" class="room-options-menu">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRoomOptions" aria-expanded="false" aria-haspopup="menu">Opções da sala ▾</button>
+          <div id="roomOptionsDropdown" class="room-options-dropdown hidden" role="menu">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyRoomCode" role="menuitem">Copiar código</button>
+            <button type="button" class="btn btn-secondary btn-sm admin-only" id="btnRoomEditName" role="menuitem">Editar nome</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnToggleFullscreen" role="menuitem">Tela cheia</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnExportPng" role="menuitem">Exportar PNG</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnLeaveOrCloseRoom" role="menuitem">Encerrar sala</button>
+          </div>
         </div>
 
         <button type="button" class="btn btn-secondary btn-sm" id="btnGoLobby">Minhas Salas</button>

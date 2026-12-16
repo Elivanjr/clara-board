@@ -773,6 +773,16 @@
       color: #FFFFFF;
     }
 
+    .mobile-tab-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-left: 5px;
+      border-radius: 50%;
+      background: #A855F7;
+      vertical-align: middle;
+    }
+
     .workspace {
       flex: 1;
       display: flex;
@@ -813,6 +823,9 @@
       cursor: crosshair;
       z-index: 5;
       touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     #boardPreviewCanvas {
@@ -1814,6 +1827,247 @@
       .room-subtitle {
         display: none;
       }
+    }
+
+    @media (max-width: 768px) {
+      html, body {
+        overflow-x: hidden;
+        max-width: 100%;
+      }
+
+      .app-shell.room-mode {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .app-shell.room-mode .topbar {
+        position: static;
+        height: auto;
+        min-height: 0;
+        padding: 8px 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .app-shell.room-mode .topbar-left,
+      .app-shell.room-mode .topbar-right {
+        width: 100%;
+        max-width: none;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .app-shell.room-mode .topbar-left::-webkit-scrollbar,
+      .app-shell.room-mode .topbar-right::-webkit-scrollbar {
+        display: none;
+      }
+
+      .app-shell.room-mode .topbar-right .btn,
+      .app-shell.room-mode .topbar-right .btn-sm {
+        padding: 5px 8px;
+        font-size: 0.72rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .app-shell.room-mode .sidebar-toggle-btn {
+        display: none !important;
+      }
+
+      .app-shell.room-mode .workspace {
+        flex: 1;
+        min-height: 0;
+        padding: 8px;
+        overflow: hidden;
+      }
+
+      .app-shell.room-mode .whiteboard-panel,
+      .app-shell.room-mode .right-sidebar {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+      }
+
+      .app-shell.room-mode .chat-panel {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .floating-toolbar {
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: max(12px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 24px);
+        width: max-content;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        scrollbar-width: none;
+        padding: 5px 8px;
+        gap: 4px;
+      }
+
+      .floating-toolbar .tool-btn span {
+        display: none;
+      }
+
+      .floating-toolbar .tool-btn {
+        min-width: 30px;
+        height: 30px;
+        padding: 0 5px;
+      }
+
+      .floating-toolbar .tool-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .floating-toolbar .color-swatch {
+        width: 20px;
+        height: 20px;
+      }
+
+      .floating-toolbar .toolbar-select {
+        height: 28px;
+        font-size: 0.72rem;
+        padding: 0 4px;
+      }
+
+      .floating-toolbar::-webkit-scrollbar {
+        display: none;
+      }
+
+      .floating-toolbar > *,
+      .floating-toolbar .toolbar-group > * {
+        flex-shrink: 0;
+      }
+    }
+
+    @media (max-width: 960px) and (orientation: landscape) {
+      .app-shell.room-mode {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+
+      .app-shell.room-mode .sidebar-toggle-btn {
+        display: none !important;
+      }
+
+      .floating-toolbar {
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: max(8px, env(safe-area-inset-bottom));
+        max-width: calc(100vw - 24px);
+        width: max-content;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        scrollbar-width: none;
+        padding: 5px 8px;
+        gap: 4px;
+      }
+
+      .floating-toolbar .tool-btn span {
+        display: none;
+      }
+
+      .floating-toolbar .tool-btn {
+        min-width: 28px;
+        height: 28px;
+        padding: 0 4px;
+      }
+
+      .floating-toolbar .tool-btn svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .floating-toolbar .color-swatch {
+        width: 18px;
+        height: 18px;
+      }
+
+      .floating-toolbar .toolbar-select {
+        height: 26px;
+        font-size: 0.7rem;
+        padding: 0 4px;
+      }
+
+      .floating-toolbar > *,
+      .floating-toolbar .toolbar-group > * {
+        flex-shrink: 0;
+      }
+
+      .app-shell.room-mode .topbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 10px;
+        min-height: 40px;
+      }
+
+      .app-shell.room-mode .topbar-left,
+      .app-shell.room-mode .topbar-right {
+        width: auto;
+      }
+
+      .app-shell.room-mode .mobile-room-tabs {
+        padding: 3px 10px;
+      }
+
+      .app-shell.room-mode .mobile-tab-btn {
+        height: 26px;
+        font-size: 0.74rem;
+      }
+
+      .app-shell.room-mode .workspace {
+        padding: 4px;
+      }
+    }
+
+    .app-shell.room-mode .brand-wordmark {
+      display: none;
+    }
+
+    .room-options-menu {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .room-options-dropdown {
+      position: absolute;
+      top: calc(100% + 12px);
+      right: -10px;
+      min-width: 185px;
+      padding: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 60;
+    }
+
+    .room-options-dropdown .btn {
+      width: 100%;
+      justify-content: flex-start;
     }
   
     .btn,
