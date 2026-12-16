@@ -678,6 +678,10 @@ caracteres.**
 ### 4.1. Usabilidade e compatibilidade
 
 - **RS01:** o sistema deve funcionar em navegadores web.
+- **RS10:** o sistema deve permitir que cada usuário autenticado personalize
+  sua própria aparência da interface (tema/variáveis visuais) por meio de
+  uma seção ou tela dedicada, com persistência individual no servidor e
+  sem afetar a visualização dos demais usuários.
 
 ### 4.2. Segurança
 
