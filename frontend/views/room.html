@@ -1,9 +1,14 @@
     <div id="view-room" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0;">
-      <div class="mobile-room-tabs" role="tablist" aria-label="Painéis da sala">
-        <button type="button" class="mobile-tab-btn" role="tab" id="mtabBoard" aria-selected="true">Lousa</button>
-        <button type="button" class="mobile-tab-btn" role="tab" id="mtabPeople" aria-selected="false">Participantes
-          (<span id="mtabPeopleCount">0 online</span>)</button>
-        <button type="button" class="mobile-tab-btn" role="tab" id="mtabChat" aria-selected="false">Minichat <span id="mtabChatBadge" class="mobile-tab-dot hidden" aria-label="Novas mensagens"></span></button>
+      <div class="mobile-room-tabs" id="mobileRoomTabs">
+        <div class="mobile-room-tabs-list" id="mobileRoomTabsList" role="tablist" aria-label="Painéis da sala">
+          <button type="button" class="mobile-tab-btn" role="tab" id="mtabBoard" aria-selected="true">Lousa</button>
+          <button type="button" class="mobile-tab-btn" role="tab" id="mtabPeople" aria-selected="false">Participantes
+            (<span id="mtabPeopleCount">0 online</span>)</button>
+          <button type="button" class="mobile-tab-btn" role="tab" id="mtabChat" aria-selected="false">Minichat <span id="mtabChatBadge" class="mobile-tab-dot hidden" aria-label="Novas mensagens"></span></button>
+        </div>
+        <button type="button" class="mobile-tabs-toggle" id="btnToggleMobileTabs" aria-expanded="true" aria-controls="mobileRoomTabsList" aria-label="Esconder abas de painéis" title="Esconder abas de painéis">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+        </button>
       </div>
 
       <main class="workspace">

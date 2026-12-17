@@ -847,6 +847,21 @@ export function initRooms(app) {
   const mtabBoard = document.getElementById("mtabBoard");
   const mtabPeople = document.getElementById("mtabPeople");
   const mtabChat = document.getElementById("mtabChat");
+  const mobileRoomTabs = document.getElementById("mobileRoomTabs");
+  const btnToggleMobileTabs = document.getElementById("btnToggleMobileTabs");
+
+  function setMobileTabsCollapsed(collapsed) {
+    if (!mobileRoomTabs || !btnToggleMobileTabs) return;
+    mobileRoomTabs.classList.toggle("collapsed", collapsed);
+    btnToggleMobileTabs.setAttribute("aria-expanded", String(!collapsed));
+    const label = collapsed ? "Mostrar abas de painéis" : "Esconder abas de painéis";
+    btnToggleMobileTabs.setAttribute("aria-label", label);
+    btnToggleMobileTabs.title = label;
+  }
+
+  btnToggleMobileTabs?.addEventListener("click", () => {
+    setMobileTabsCollapsed(!mobileRoomTabs.classList.contains("collapsed"));
+  });
 
   function setMobileTab(tab) {
     [mtabBoard, mtabPeople, mtabChat].forEach((b) => b.setAttribute("aria-selected", "false"));

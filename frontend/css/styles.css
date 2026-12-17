@@ -933,6 +933,14 @@
       gap: 6px;
     }
 
+    .mobile-room-tabs-list {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .mobile-tab-btn {
       flex: 1;
       height: 32px;
@@ -942,6 +950,49 @@
       color: var(--text-muted);
       font-size: 0.8rem;
       font-weight: 600;
+    }
+
+    .mobile-tabs-toggle {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .mobile-tabs-toggle:hover {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .mobile-tabs-toggle svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: transform 0.18s ease;
+    }
+
+    .mobile-room-tabs.collapsed {
+      left: auto;
+      right: 8px;
+      padding: 4px;
+    }
+
+    .mobile-room-tabs.collapsed .mobile-room-tabs-list {
+      display: none;
+    }
+
+    .mobile-room-tabs.collapsed .mobile-tabs-toggle svg {
+      transform: rotate(180deg);
     }
 
     .mobile-tab-btn[aria-selected="true"] {
@@ -2794,6 +2845,11 @@
         border: 1px solid var(--border-subtle);
         border-radius: 12px;
         box-shadow: 0 8px 20px rgba(10, 7, 24, 0.22);
+      }
+
+      .app-shell.room-mode .mobile-room-tabs.collapsed {
+        left: auto;
+        right: 8px;
       }
 
       .app-shell.room-mode .mobile-tab-btn {
