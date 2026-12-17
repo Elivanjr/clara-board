@@ -187,3 +187,116 @@ def test_concurrent_approvals_cannot_exceed_configured_capacity():
         statuses = list(executor.map(approve, pending_ids))
 
     assert sorted(statuses) == [200, 409]
+
+
+def test_former_participant_can_request_join_again_after_leaving():
+    client = TestClient(app)
+    admin = account(client, "rejoin-admin")
+    member = account(client, "rejoin-member")
+    room = client.post("/rooms", json={"nome": "Reentrada", "max_participantes": 3}, headers=admin).json()
+
+    first_request = client.post(f"/rooms/{room['codigo']}/requests", headers=member)
+    assert first_request.status_code == 201
+    first_id = first_request.json()["id"]
+    assert client.post(
+        f"/rooms/{room['id']}/requests/{first_id}/decision?approve=true",
+        headers=admin,
+    ).status_code == 200
+    assert client.post(f"/rooms/{room['id']}/leave", headers=member).status_code == 204
+    assert client.get(f"/rooms/{room['id']}/requests", headers=admin).json() == []
+
+    second_request = client.post(f"/rooms/{room['codigo']}/requests", headers=member)
+    assert second_request.status_code == 201
+    assert second_request.json()["status"] == "pendente"
+    assert second_request.json()["id"] != first_id
+
+    pending = client.get(f"/rooms/{room['id']}/requests", headers=admin)
+    assert pending.status_code == 200
+    assert [item["id"] for item in pending.json()] == [second_request.json()["id"]]
+    assert pending.json()[0]["nome"] == "rejoin-member"
+
+    approved_again = client.post(
+        f"/rooms/{room['id']}/requests/{second_request.json()['id']}/decision?approve=true",
+        headers=admin,
+    )
+    assert approved_again.status_code == 200
+    assert client.get("/rooms/me/active", headers=member).json()["id"] == room["id"]
+
+
+def test_removed_participant_cannot_request_join_again():
+    client = TestClient(app)
+    admin = account(client, "removed-admin")
+    member = account(client, "removed-member")
+    room = client.post("/rooms", json={"nome": "Remoção", "max_participantes": 3}, headers=admin).json()
+
+    request = client.post(f"/rooms/{room['codigo']}/requests", headers=member).json()
+    assert client.post(
+        f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=true",
+        headers=admin,
+    ).status_code == 200
+    member_id = client.get("/auth/me", headers=member).json()["id"]
+    assert client.delete(f"/rooms/{room['id']}/participants/{member_id}", headers=admin).status_code == 204
+
+    retry = client.post(f"/rooms/{room['codigo']}/requests", headers=member)
+    assert retry.status_code == 403
+    assert retry.json()["detail"] == "user was removed from this room"
+    assert client.get(f"/rooms/{room['id']}/requests", headers=admin).json() == []
+
+
+def test_rejected_applicant_cannot_request_join_again():
+    client = TestClient(app)
+    admin = account(client, "rejected-admin")
+    applicant = account(client, "rejected-applicant")
+    room = client.post("/rooms", json={"nome": "Recusa", "max_participantes": 3}, headers=admin).json()
+
+    request = client.post(f"/rooms/{room['codigo']}/requests", headers=applicant).json()
+    assert client.post(
+        f"/rooms/{room['id']}/requests/{request['id']}/decision?approve=false",
+        headers=admin,
+    ).status_code == 200
+
+    retry = client.post(f"/rooms/{room['codigo']}/requests", headers=applicant)
+    assert retry.status_code == 403
+    assert retry.json()["detail"] == "join request was rejected for this room"
+    assert client.get(f"/rooms/{room['id']}/requests", headers=admin).json() == []
+
+
+def test_pending_request_remains_visible_and_duplicate_is_blocked():
+    client = TestClient(app)
+    admin = account(client, "pending-admin")
+    applicant = account(client, "pending-applicant")
+    room = client.post("/rooms", json={"nome": "Pendência", "max_participantes": 3}, headers=admin).json()
+
+    first = client.post(f"/rooms/{room['codigo']}/requests", headers=applicant)
+    assert first.status_code == 201
+    duplicate = client.post(f"/rooms/{room['codigo']}/requests", headers=applicant)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "a request already exists for this room"
+    pending = client.get(f"/rooms/{room['id']}/requests", headers=admin).json()
+    assert [item["id"] for item in pending] == [first.json()["id"]]
+
+
+def test_former_participant_rejoin_is_blocked_when_room_is_full():
+    client = TestClient(app)
+    admin = account(client, "full-rejoin-admin")
+    former = account(client, "full-rejoin-former")
+    replacement = account(client, "full-rejoin-replacement")
+    room = client.post("/rooms", json={"nome": "Lotação", "max_participantes": 2}, headers=admin).json()
+
+    first = client.post(f"/rooms/{room['codigo']}/requests", headers=former).json()
+    assert client.post(
+        f"/rooms/{room['id']}/requests/{first['id']}/decision?approve=true",
+        headers=admin,
+    ).status_code == 200
+    assert client.post(f"/rooms/{room['id']}/leave", headers=former).status_code == 204
+
+    second = client.post(f"/rooms/{room['codigo']}/requests", headers=replacement).json()
+    assert client.post(
+        f"/rooms/{room['id']}/requests/{second['id']}/decision?approve=true",
+        headers=admin,
+    ).status_code == 200
+
+    retry = client.post(f"/rooms/{room['codigo']}/requests", headers=former)
+    assert retry.status_code == 409
+    assert retry.json()["detail"] == "room is full"
+    assert client.get(f"/rooms/{room['id']}/requests", headers=admin).json() == []

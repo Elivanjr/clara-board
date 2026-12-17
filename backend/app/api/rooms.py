@@ -168,12 +168,22 @@ def list_connected_participants(room_id: int, user: Annotated[User, Depends(get_
 
 @router.delete("/{room_id}/participants/{participant_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_participant(room_id: int, participant_id: int, user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
-    if db.get(Room, room_id) is None:
+    room = db.scalar(select(Room).where(Room.id == room_id).with_for_update())
+    if room is None:
         raise HTTPException(status_code=404, detail="room not found")
     require_admin(db, room_id, user.id)
     participation = db.scalar(select(Participation).where(Participation.sala_id == room_id, Participation.usuario_id == participant_id))
     if participation is None or participation.papel == "administrador":
         raise HTTPException(status_code=404, detail="participant not found")
+    join_request = db.scalar(
+        select(JoinRequest)
+        .where(JoinRequest.sala_id == room_id, JoinRequest.usuario_id == participant_id)
+        .with_for_update()
+    )
+    if join_request is None:
+        db.add(JoinRequest(sala_id=room_id, usuario_id=participant_id, status="removida"))
+    else:
+        join_request.status = "removida"
     db.delete(participation)
     db.commit()
     await presence.close_user(room_id, participant_id)
@@ -244,6 +254,22 @@ def request_join(codigo: str, user: Annotated[User, Depends(get_current_user)], 
         raise HTTPException(status_code=409, detail="user already owns or participates in a room")
     if room_count(db, room.id) >= room.max_participantes:
         raise HTTPException(status_code=409, detail="room is full")
+    existing = db.scalar(
+        select(JoinRequest)
+        .where(JoinRequest.sala_id == room.id, JoinRequest.usuario_id == user.id)
+        .with_for_update()
+    )
+    if existing is not None:
+        if existing.status == "pendente":
+            raise HTTPException(status_code=409, detail="a request already exists for this room")
+        if existing.status == "removida":
+            raise HTTPException(status_code=403, detail="user was removed from this room")
+        if existing.status == "recusada":
+            raise HTTPException(status_code=403, detail="join request was rejected for this room")
+        if existing.status != "aprovada":
+            raise HTTPException(status_code=409, detail="a request already exists for this room")
+        db.delete(existing)
+        db.flush()
     request = JoinRequest(sala_id=room.id, usuario_id=user.id)
     db.add(request)
     try:

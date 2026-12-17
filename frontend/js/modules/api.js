@@ -25,7 +25,9 @@ export const ClaraAPI = {
         "room not found": "Sala inexistente ou indisponível.",
         "room is full": "Esta sala já atingiu o limite de participantes definido pelo administrador.",
         "user already owns or participates in a room": "Você já participa de uma sala ativa.",
-        "a request already exists for this room": "Você já solicitou entrada nesta sala."
+        "a request already exists for this room": "Você já solicitou entrada nesta sala.",
+        "user was removed from this room": "Você foi removido(a) desta sala pelo administrador.",
+        "join request was rejected for this room": "Sua solicitação de entrada nesta sala foi recusada pelo administrador."
       };
       const error = new Error(messages[body.detail] || body.detail || "Falha ao comunicar com o servidor.");
       error.status = response.status;
