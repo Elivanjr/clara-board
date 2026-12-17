@@ -178,8 +178,11 @@ export function initBoard(app) {
         } else if (operation.action === "update") {
           const card = flashcards.get(operation.card_id);
           if (card) {
+            if (operation.kind) card.kind = operation.kind;
             if (operation.title !== undefined && operation.title !== null) card.title = operation.title;
             if (operation.content !== undefined && operation.content !== null) card.content = operation.content;
+            if (operation.text !== undefined && operation.text !== null) card.text = operation.text;
+            if (operation.font_size !== undefined && operation.font_size !== null) card.font_size = operation.font_size;
             if (operation.accent) card.accent = operation.accent;
             if (operation.width !== undefined && operation.width !== null) card.width = operation.width;
             if (operation.height !== undefined && operation.height !== null) card.height = operation.height;
@@ -189,8 +192,11 @@ export function initBoard(app) {
         } else {
           flashcards.set(operation.card_id, {
             id: operation.card_id,
+            kind: operation.kind || "card",
             title: operation.title || "",
             content: operation.content || "",
+            text: operation.text || "",
+            font_size: operation.font_size ?? null,
             accent: operation.accent || "#EC4899",
             width: operation.width ?? null,
             height: operation.height ?? null,

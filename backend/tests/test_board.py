@@ -201,6 +201,63 @@ def test_flashcard_can_be_created_and_edited_inline():
     assert [entry["operation"] for entry in history.json()] == [add_operation, update_operation]
 
 
+def test_text_element_can_be_created_edited_and_have_font_resized():
+    client = TestClient(app)
+    room, _admin, _admin_token, member, member_token = room_with_member(client)
+    add_operation = {
+        "tool": "flashcard",
+        "action": "add",
+        "card_id": "text-1",
+        "position": {"x": 0.3, "y": 0.4},
+        "kind": "text",
+        "text": "Ideia principal",
+        "font_size": 24,
+        "accent": "#EC4899",
+        "width": 0.25,
+    }
+    update_operation = {
+        "tool": "flashcard",
+        "action": "update",
+        "card_id": "text-1",
+        "position": {"x": 0.35, "y": 0.45},
+        "kind": "text",
+        "text": "Ideia principal\ncomplemento",
+        "font_size": 32,
+        "accent": "#EC4899",
+        "width": 0.25,
+    }
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as socket:
+        assert socket.receive_json() == {"type": "board_snapshot", "operations": []}
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": add_operation})
+        added = socket.receive_json()
+        assert added["type"] == "board_operation"
+        assert added["operation"]["operation"] == add_operation
+
+        socket.send_json({"type": "operation", "client_id": str(uuid4()), "operation": update_operation})
+        updated = socket.receive_json()
+        assert updated["type"] == "board_operation"
+        assert updated["operation"]["operation"] == update_operation
+
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {**update_operation, "font_size": 500},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+        socket.send_json({
+            "type": "operation",
+            "client_id": str(uuid4()),
+            "operation": {**update_operation, "text": "x" * 501},
+        })
+        assert socket.receive_json() == {"type": "error", "detail": "invalid board operation"}
+
+    history = client.get(f"/rooms/{room['id']}/board/operations", headers=member)
+    assert history.status_code == 200
+    assert [entry["operation"] for entry in history.json()] == [add_operation, update_operation]
+
+
 def test_undo_redo_are_limited_to_authors_and_follow_lifo_order():
     client = TestClient(app)
     room, _admin, admin_token, _member, member_token = room_with_member(client)

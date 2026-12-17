@@ -363,7 +363,7 @@ isolados.
 - RN22: a lousa oferece operações de desfazer e refazer.
 - RN23: as ferramentas permitem configurar tamanho, cor e forma, conforme
 aplicável.
-- RN24: flashcards são elementos visuais simples da lousa.
+- RN24: textos e flashcards são elementos visuais simples da lousa.
 - RN25: o conteúdo da lousa é representado por um conjunto de operações,
 permitindo reconstruir o estado do desenho.
 
@@ -403,16 +403,25 @@ dimensões, cor e demais propriedades visuais disponíveis.
 3d.1 \[IN\] O participante indica a região e a cor que deseja aplicar.
 3d.2 O fluxo retorna ao passo 4.
 
-### Variante 3e --- Criar flashcard
+### Variante 3e --- Criar texto ou flashcard
 
-3e.1 \[IN\] O participante escolhe a ferramenta de flashcard e indica um
-ponto qualquer da lousa para posicionar o cartão.
-3e.2 \[OUT\] O sistema posiciona o flashcard no ponto escolhido, com os
-campos de título e conteúdo editáveis diretamente na lousa.
-3e.3 \[IN\] O participante edita o título ou o conteúdo e confirma com
-Enter ou ao clicar fora do cartão; a quebra de linha é automática.
-3e.4 \[IN\] O participante pode mover o flashcard pela fita colorida.
-3e.5 O fluxo retorna ao passo 4.
+3e.1 \[IN\] O participante escolhe a ferramenta de texto (modo principal)
+e indica um ponto qualquer da lousa para posicionar o texto.
+3e.2 \[OUT\] O sistema posiciona o texto no ponto escolhido, com o
+conteúdo editável diretamente na lousa e fonte fixa.
+3e.3 \[IN\] O participante edita o conteúdo e confirma ao clicar fora;
+a quebra de linha é automática.
+3e.4 \[IN\] O participante pode mover o texto pelo pino, aumentar ou
+diminuir o tamanho da letra e apagar o texto.
+3e.5 \[IN\] O participante pode dar duplo clique na ferramenta para
+alternar entre o modo texto e o modo flashcard.
+3e.6 \[OUT\] No modo flashcard, o sistema posiciona o cartão no ponto
+escolhido, com os campos de título e conteúdo editáveis diretamente na
+lousa.
+3e.7 \[IN\] O participante edita o título ou o conteúdo do flashcard e
+confirma com Enter ou ao clicar fora do cartão; o participante pode
+mover o flashcard pela fita colorida.
+3e.8 O fluxo retorna ao passo 4.
 
 ### Variante 3f --- Desfazer ou refazer alteração
 
@@ -481,7 +490,7 @@ sala está disponível.
 - O sistema disponibiliza uma
 representação exportada de toda a área da lousa.
 - A exportação inclui
-os desenhos e os flashcards.
+os desenhos, os textos e os flashcards.
 - A exportação não altera o conteúdo
 compartilhado da lousa.
 
@@ -492,7 +501,7 @@ participante pode exportar o desenho.
 exportação do escopo inicial.
 - RN28: a exportação contempla toda a área
 da lousa.
-- RN29: os flashcards são incluídos na imagem exportada.
+- RN29: os textos e os flashcards são incluídos na imagem exportada.
 - RN30: a imagem exportada não inclui identificação da sala.
 
 ## Fluxo principal
@@ -501,7 +510,7 @@ da lousa.
 2. \[OUT\] O sistema apresenta o formato de exportação disponível.
 3. \[IN\] O participante seleciona o formato PNG.
 4. \[OUT\] O sistema gera e disponibiliza o arquivo correspondente a
-    toda a área atual da lousa, incluindo os flashcards.
+    toda a área atual da lousa, incluindo os textos e os flashcards.
 
 ## Fluxos alternativos
 
@@ -662,12 +671,12 @@ caracteres.**
 | RN21 | O conteúdo e as interações de salas diferentes devem permanecer isolados. |
 | RN22 | A lousa oferece operações de desfazer e refazer. |
 | RN23 | As ferramentas permitem configurar tamanho, cor e forma, conforme aplicável. |
-| RN24 | Flashcards são elementos visuais simples da lousa. |
+| RN24 | Textos e flashcards são elementos visuais simples da lousa. |
 | RN25 | O conteúdo da lousa é representado por um conjunto de operações, permitindo reconstruir o estado do desenho. |
 | RN26 | Qualquer participante pode exportar o desenho. |
 | RN27 | PNG é o formato de exportação do escopo inicial. |
 | RN28 | A exportação contempla toda a área da lousa. |
-| RN29 | Os flashcards são incluídos na imagem exportada. |
+| RN29 | Os textos e os flashcards são incluídos na imagem exportada. |
 | RN30 | A imagem exportada não inclui identificação da sala. |
 | RN31 | Qualquer participante pode enviar mensagens no chat. |
 | RN32 | As mensagens são disponibilizadas aos participantes conectados à mesma sala. |

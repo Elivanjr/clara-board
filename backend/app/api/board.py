@@ -87,8 +87,11 @@ class FlashcardOperation(BaseModel):
     action: Literal["add", "move", "delete", "update"]
     card_id: str = Field(min_length=1, max_length=64)
     position: Point
+    kind: Literal["text", "card"] = "card"
     title: str | None = Field(default=None, max_length=50)
     content: str | None = Field(default=None, max_length=160)
+    text: str | None = Field(default=None, max_length=500)
+    font_size: int | None = Field(default=None, ge=10, le=200)
     accent: str = Field(default="#EC4899", pattern=HEX_COLOR)
     width: float | None = Field(default=None, gt=0, le=1)
     height: float | None = Field(default=None, gt=0, le=1)

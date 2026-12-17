@@ -57,6 +57,6 @@ Associações:
 - Lousa e histórico do chat permanecem enquanto a sala existir.
 - Alterações da lousa são compartilhadas em tempo real dentro da mesma sala.
 - Chat: até 255 caracteres; mensagens não são editáveis nem apagáveis.
-- Exportação PNG inclui a área completa e flashcards, sem identificação da sala.
+- Exportação PNG inclui a área completa, textos e flashcards, sem identificação da sala.
 
 Consulte os casos de uso expandidos aprovados pelo usuário para os fluxos completos. Não reabra decisões já aprovadas sem evidência de conflito ou inviabilidade.

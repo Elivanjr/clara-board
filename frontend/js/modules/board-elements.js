@@ -4,15 +4,36 @@ export function initBoardElements(app) {
   const {canvas, ctx, emitBoardOperation, normalizedPoint, createClientId, showToast} = app;
   const layer = document.getElementById("flashcardsLayer");
   const addFlashcardBtn = document.getElementById("btnAddFlashcard");
+  const textIcon = addFlashcardBtn?.querySelector(".tool-icon-text");
+  const cardIcon = addFlashcardBtn?.querySelector(".tool-icon-card");
   const DEFAULT_ACCENT = "#EC4899";
   const CARD_WIDTH = 210;
   const CARD_HEIGHT = 112;
   const MIN_CARD_WIDTH = 150;
   const MIN_CARD_HEIGHT = 96;
+  const TEXT_WIDTH = 260;
+  const MIN_TEXT_WIDTH = 160;
+  const DEFAULT_FONT_SIZE = 20;
+  const MIN_FONT_SIZE = 12;
+  const MAX_FONT_SIZE = 96;
+  const MAX_TEXT_LENGTH = 500;
   const EDGE_HIT = 12;
   let placementMode = false;
+  let toolKind = "text";
   let previousToolButton = null;
   let currentRoomId = null;
+
+  function updateToolKindUI() {
+    if (!addFlashcardBtn) return;
+    const isText = toolKind === "text";
+    addFlashcardBtn.dataset.kind = toolKind;
+    addFlashcardBtn.title = isText
+      ? "Adicionar texto (F) — clique 2x para cartão"
+      : "Adicionar flashcard (F) — clique 2x para texto";
+    addFlashcardBtn.setAttribute("aria-label", isText ? "Adicionar texto" : "Adicionar flashcard");
+    textIcon?.classList.toggle("hidden", !isText);
+    cardIcon?.classList.toggle("hidden", isText);
+  }
 
   function roundNorm(value) {
     return Math.round(Math.max(0, Math.min(1, value)) * 100000) / 100000;
@@ -64,7 +85,12 @@ export function initBoardElements(app) {
     addFlashcardBtn.classList.add("active");
     addFlashcardBtn.setAttribute("aria-pressed", "true");
     canvas.classList.add("flashcard-placement");
-    showToast("Clique em qualquer lugar da lousa para posicionar o flashcard.", "info");
+    showToast(
+      toolKind === "text"
+        ? "Clique na lousa para posicionar o texto."
+        : "Clique em qualquer lugar da lousa para posicionar o flashcard.",
+      "info"
+    );
   }
 
   function stopPlacement(restoreTool = true) {
@@ -90,7 +116,7 @@ export function initBoardElements(app) {
     stopPlacement(restoreTool);
   }
 
-  function placeFlashcard(event) {
+  function placeElement(event) {
     if (!placementMode || !State.room) return false;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -98,41 +124,75 @@ export function initBoardElements(app) {
     if (active && layer.contains(active) && typeof active.blur === "function") active.blur();
 
     const {rect, width: boardW, height: boardH} = boardDimensions();
-    const maxX = Math.max(8, rect.width - CARD_WIDTH - 8);
-    const maxY = Math.max(8, rect.height - CARD_HEIGHT - 8);
-    const x = Math.max(8, Math.min(maxX, event.clientX - rect.left - CARD_WIDTH / 2));
-    const y = Math.max(8, Math.min(maxY, event.clientY - rect.top - CARD_HEIGHT / 2));
-    const card = {
-      id: createClientId(),
-      title: "",
-      content: "",
-      accent: DEFAULT_ACCENT,
-      width: roundNorm(CARD_WIDTH / boardW),
-      height: roundNorm(CARD_HEIGHT / boardH),
-      x,
-      y
-    };
-    State.room.flashcards.push(card);
+    const isText = toolKind === "text";
+    const width = isText ? Math.min(TEXT_WIDTH, Math.max(MIN_TEXT_WIDTH, rect.width - 16)) : CARD_WIDTH;
+    const height = isText ? 48 : CARD_HEIGHT;
+    const maxX = Math.max(8, rect.width - width - 8);
+    const minY = isText ? 40 : 8;
+    const maxY = Math.max(minY, rect.height - height - 8);
+    const x = Math.max(8, Math.min(maxX, event.clientX - rect.left - width / 2));
+    const y = Math.max(minY, Math.min(maxY, event.clientY - rect.top - height / 2));
+    const element = isText
+      ? {
+          id: createClientId(),
+          kind: "text",
+          title: "",
+          content: "",
+          text: "",
+          font_size: DEFAULT_FONT_SIZE,
+          accent: DEFAULT_ACCENT,
+          width: roundNorm(width / boardW),
+          height: null,
+          x,
+          y
+        }
+      : {
+          id: createClientId(),
+          kind: "card",
+          title: "",
+          content: "",
+          accent: DEFAULT_ACCENT,
+          width: roundNorm(CARD_WIDTH / boardW),
+          height: roundNorm(CARD_HEIGHT / boardH),
+          x,
+          y
+        };
+    State.room.flashcards.push(element);
     renderFlashcards();
     stopPlacement(true);
-    emitBoardOperation({
+    const operation = {
       tool: "flashcard",
       action: "add",
-      card_id: card.id,
-      position: normalizedPoint(card.x, card.y),
-      title: card.title,
-      content: card.content,
-      accent: card.accent,
-      width: card.width,
-      height: card.height
-    });
-    showToast("Flashcard posicionado na lousa.", "success");
+      card_id: element.id,
+      position: normalizedPoint(element.x, element.y),
+      kind: element.kind,
+      accent: element.accent,
+      width: element.width
+    };
+    if (isText) {
+      operation.text = "";
+      operation.font_size = element.font_size;
+    } else {
+      operation.title = element.title;
+      operation.content = element.content;
+      operation.height = element.height;
+    }
+    emitBoardOperation(operation);
+    if (isText) {
+      const textField = [...layer.children]
+        .find((child) => child.dataset.cardId === element.id)
+        ?.querySelector(".text-content");
+      textField?.focus();
+      showToast("Texto posicionado. Digite para editar.", "success");
+    } else {
+      showToast("Flashcard posicionado na lousa.", "success");
+    }
     return true;
   }
 
   canvas.addEventListener("pointerdown", (event) => {
     if (placementMode) {
-      placeFlashcard(event);
+      placeElement(event);
       return;
     }
     const active = document.activeElement;
@@ -152,6 +212,20 @@ export function initBoardElements(app) {
     }
     startPlacement();
   });
+  addFlashcardBtn.addEventListener("dblclick", (event) => {
+    event.preventDefault();
+    if (!State.room) return;
+    if (placementMode) stopPlacement(true);
+    toolKind = toolKind === "text" ? "card" : "text";
+    updateToolKindUI();
+    showToast(
+      toolKind === "text"
+        ? "Modo texto ativo."
+        : "Modo cartão ativo. Clique 2x para voltar ao texto.",
+      "info"
+    );
+  });
+  updateToolKindUI();
 
   document.getElementById("tools").addEventListener("click", (event) => {
     const button = event.target.closest("[data-tool]");
@@ -162,15 +236,21 @@ export function initBoardElements(app) {
   });
 
   function emitCardUpdate(fc) {
+    const kind = fc.kind === "text" ? "text" : "card";
     const operation = {
       tool: "flashcard",
       action: "update",
       card_id: fc.id,
       position: normalizedPoint(fc.x, fc.y),
+      kind,
       title: fc.title || "",
       content: fc.content || "",
       accent: fc.accent || DEFAULT_ACCENT
     };
+    if (kind === "text") {
+      operation.text = fc.text || "";
+      operation.font_size = fc.font_size || DEFAULT_FONT_SIZE;
+    }
     if (fc.width !== null && fc.width !== undefined) operation.width = roundNorm(fc.width);
     if (fc.height !== null && fc.height !== undefined) operation.height = roundNorm(fc.height);
     emitBoardOperation(operation);
@@ -184,6 +264,27 @@ export function initBoardElements(app) {
     if (title === (fc.title || "") && content === (fc.content || "")) return;
     fc.title = title;
     fc.content = content;
+    emitCardUpdate(fc);
+  }
+
+  function commitTextEdit(fc, field) {
+    const text = field.value.slice(0, MAX_TEXT_LENGTH);
+    field.value = text;
+    if (text === (fc.text || "")) return;
+    fc.text = text;
+    emitCardUpdate(fc);
+  }
+
+  function changeFontSize(fc, delta, el, field) {
+    const current = fc.font_size || DEFAULT_FONT_SIZE;
+    const next = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, current + delta));
+    if (next === current) return;
+    fc.font_size = next;
+    const textField = field || el.querySelector(".text-content");
+    if (textField) {
+      textField.style.fontSize = `${next}px`;
+      autoResizeField(textField);
+    }
     emitCardUpdate(fc);
   }
 
@@ -203,11 +304,15 @@ export function initBoardElements(app) {
 
     function onMove(moveEvent) {
       const rect = layer.getBoundingClientRect();
-      const {width: cardWidth, height: cardHeight} = cardSize(fc);
+      const isText = fc.kind === "text";
+      const fallback = isText ? null : cardSize(fc);
+      const cardWidth = isText ? el.offsetWidth || TEXT_WIDTH : fallback.width;
+      const cardHeight = isText ? Math.max(el.offsetHeight || 44, 44) : fallback.height;
       const maxX = Math.max(8, rect.width - cardWidth - 8);
-      const maxY = Math.max(8, rect.height - cardHeight - 8);
+      const minY = isText ? 40 : 8;
+      const maxY = Math.max(minY, rect.height - cardHeight - 8);
       const nextX = Math.max(8, Math.min(maxX, originX + (moveEvent.clientX - startX)));
-      const nextY = Math.max(8, Math.min(maxY, originY + (moveEvent.clientY - startY)));
+      const nextY = Math.max(minY, Math.min(maxY, originY + (moveEvent.clientY - startY)));
       if (nextX !== fc.x || nextY !== fc.y) moved = true;
       fc.x = nextX;
       fc.y = nextY;
@@ -342,11 +447,13 @@ export function initBoardElements(app) {
     }
     const active = document.activeElement;
     let editingState = null;
-    if (active && layer.contains(active) && active.matches(".flashcard-title, .flashcard-body")) {
+    if (active && layer.contains(active) && active.matches(".flashcard-title, .flashcard-body, .text-content")) {
       const cardEl = active.closest(".flashcard-item");
       editingState = {
         cardId: cardEl?.dataset.cardId,
-        fieldClass: active.classList.contains("flashcard-title") ? ".flashcard-title" : ".flashcard-body",
+        fieldClass: active.classList.contains("flashcard-title")
+          ? ".flashcard-title"
+          : active.classList.contains("text-content") ? ".text-content" : ".flashcard-body",
         value: active.value,
         selectionStart: active.selectionStart,
         selectionEnd: active.selectionEnd
@@ -356,12 +463,84 @@ export function initBoardElements(app) {
     if (!State.room) return;
 
     State.room.flashcards.forEach((fc) => {
-      const size = cardSize(fc);
+      const isText = fc.kind === "text";
+      const selected = State.board.selectedFlashcardId === fc.id;
       const el = document.createElement("div");
-      el.className = "flashcard-item" + (State.board.selectedFlashcardId === fc.id ? " selected" : "");
+      el.className = "flashcard-item" + (isText ? " text-item" : "") + (selected ? " selected" : "");
       el.dataset.cardId = fc.id;
       el.style.left = `${fc.x}px`;
       el.style.top = `${fc.y}px`;
+
+      if (isText) {
+        const {rect, width: boardW} = boardDimensions();
+        let width = fc.width ? Math.max(MIN_TEXT_WIDTH, fc.width * boardW) : TEXT_WIDTH;
+        if (rect.width > 0) width = Math.min(width, Math.max(MIN_TEXT_WIDTH, rect.width - 16));
+        el.style.width = `${width}px`;
+        el.innerHTML = `
+          <div class="text-drag-handle" title="Arraste para mover">⠿</div>
+          <div class="text-font-controls">
+            <button type="button" class="text-font-btn" data-font-delta="-2" aria-label="Diminuir fonte">A−</button>
+            <button type="button" class="text-font-btn" data-font-delta="2" aria-label="Aumentar fonte">A+</button>
+            <button type="button" class="text-font-btn text-delete-btn" aria-label="Excluir texto">✕</button>
+          </div>
+          <textarea class="text-content" rows="1" maxlength="${MAX_TEXT_LENGTH}" placeholder="Digite o texto..." aria-label="Texto na lousa"></textarea>
+        `;
+
+        const field = el.querySelector(".text-content");
+        field.value = fc.text || "";
+        field.style.fontSize = `${fc.font_size || DEFAULT_FONT_SIZE}px`;
+
+        field.addEventListener("input", () => autoResizeField(field));
+        field.addEventListener("focus", () => {
+          selectCard(fc.id);
+          app.clearShapeSelection?.();
+        });
+        field.addEventListener("blur", () => {
+          commitTextEdit(fc, field);
+          autoResizeField(field);
+        });
+
+        el.querySelector(".text-delete-btn").addEventListener("click", (event) => {
+          event.stopPropagation();
+          emitBoardOperation({
+            tool: "flashcard",
+            action: "delete",
+            card_id: fc.id,
+            position: normalizedPoint(fc.x, fc.y)
+          });
+        });
+
+        el.querySelectorAll("[data-font-delta]").forEach((button) => {
+          button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            changeFontSize(fc, Number(button.dataset.fontDelta), el, field);
+          });
+        });
+
+        el.querySelector(".text-drag-handle").addEventListener("pointerdown", (event) => {
+          startCardMove(event, fc, el);
+        });
+
+        el.addEventListener("pointerdown", (event) => {
+          if (event.target.closest("button, textarea, .text-drag-handle")) return;
+          selectCard(fc.id);
+          app.clearShapeSelection?.();
+          startCardMove(event, fc, el);
+        });
+
+        el.addEventListener("pointermove", (event) => {
+          if (event.pointerType === "touch") return;
+          if (event.target.closest("textarea, button, .text-drag-handle")) return;
+          el.style.cursor = "move";
+        });
+        el.addEventListener("pointerleave", () => { el.style.cursor = ""; });
+
+        layer.appendChild(el);
+        autoResizeField(field);
+        return;
+      }
+
+      const size = cardSize(fc);
       el.style.width = `${size.width}px`;
       el.style.height = `${size.height}px`;
       el.style.borderTopColor = fc.accent || DEFAULT_ACCENT;
@@ -465,19 +644,26 @@ export function initBoardElements(app) {
   }
 
   function drawWrappedText(context, text, x, y, maxWidth, lineHeight, maxLines) {
-    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const paragraphs = String(text || "").split(/\r?\n/);
     const lines = [];
-    let line = "";
-    words.forEach((word) => {
-      const candidate = line ? `${line} ${word}` : word;
-      if (line && context.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = candidate;
+    paragraphs.forEach((paragraph) => {
+      const words = paragraph.split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        lines.push("");
+        return;
       }
+      let line = "";
+      words.forEach((word) => {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && context.measureText(candidate).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      });
+      if (line) lines.push(line);
     });
-    if (line) lines.push(line);
     lines.slice(0, maxLines).forEach((lineText, index) => {
       const suffix = index === maxLines - 1 && lines.length > maxLines ? "…" : "";
       context.fillText(`${lineText}${suffix}`, x, y + index * lineHeight);
@@ -513,7 +699,7 @@ export function initBoardElements(app) {
   document.getElementById("btnExportPng").addEventListener("click", async () => {
     if (!State.room) return;
     if (isBoardBlank() && State.room.flashcards.length === 0) {
-      showToast("A lousa está vazia. Desenhe ou crie um flashcard antes de exportar.", "error");
+      showToast("A lousa está vazia. Desenhe ou adicione um texto ou flashcard antes de exportar.", "error");
       return;
     }
 
@@ -533,8 +719,28 @@ export function initBoardElements(app) {
       oCtx.drawImage(canvas, 0, 0, exportWidth, exportHeight);
 
       State.room.flashcards.forEach((fc, index) => {
-        const rotation = index % 3 === 1 ? 1.4 : index % 3 === 2 ? -0.5 : -1.2;
         const cardEl = [...layer.children].find((child) => child.dataset.cardId === fc.id);
+        if (fc.kind === "text") {
+          const {rect, width: boardW} = boardDimensions();
+          let textWidth = fc.width ? Math.max(MIN_TEXT_WIDTH, fc.width * boardW) : TEXT_WIDTH;
+          if (rect.width > 0) textWidth = Math.min(textWidth, Math.max(MIN_TEXT_WIDTH, rect.width - 16));
+          const fontSize = fc.font_size || DEFAULT_FONT_SIZE;
+          const lineHeight = fontSize * 1.3;
+          const height = cardEl?.offsetHeight || lineHeight;
+          const paddingX = 12;
+          const paddingY = 8;
+          oCtx.save();
+          oCtx.translate(fc.x * scaleX, fc.y * scaleY);
+          oCtx.scale(scaleX, scaleY);
+          oCtx.font = `500 ${fontSize}px Inter, sans-serif`;
+          oCtx.fillStyle = "#18132E";
+          oCtx.textBaseline = "top";
+          const maxLines = Math.max(1, Math.ceil((height - paddingY * 2 + 4) / lineHeight));
+          drawWrappedText(oCtx, fc.text, paddingX, paddingY, Math.max(40, textWidth - paddingX * 2), lineHeight, maxLines);
+          oCtx.restore();
+          return;
+        }
+        const rotation = index % 3 === 1 ? 1.4 : index % 3 === 2 ? -0.5 : -1.2;
         const fallback = cardSize(fc);
         const width = cardEl?.offsetWidth || fallback.width;
         const height = Math.max(cardEl?.offsetHeight || fallback.height, fallback.height);
