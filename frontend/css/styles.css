@@ -2738,6 +2738,42 @@
       pointer-events: none;
     }
 
+    .board-cursors-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .board-remote-cursor {
+      position: absolute;
+      transform: translate(-2px, -2px);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      filter: drop-shadow(0 2px 3px rgba(24, 19, 46, 0.28));
+    }
+
+    .board-remote-cursor-icon {
+      width: 16px;
+      height: 21px;
+      background: #7C3AED;
+      clip-path: polygon(0 0, 100% 72%, 59% 71%, 76% 100%, 61% 100%, 45% 72%, 0 100%);
+      filter: drop-shadow(0 0 0.8px #fff) drop-shadow(0 2px 2px rgba(24, 19, 46, 0.35));
+    }
+
+    .board-remote-cursor-label {
+      margin-top: 8px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      color: #fff;
+      background: #7C3AED;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     .shape-selection-box {
       position: absolute;
       border: 1.5px dashed rgba(196, 181, 253, 0.85);

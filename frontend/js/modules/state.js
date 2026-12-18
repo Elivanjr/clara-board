@@ -23,6 +23,8 @@ export const State = {
     redoStack: [],
     operations: [],
     previews: new Map(),
+    cursors: new Map(),
+    cursorLastSentAt: 0,
     activeStrokeId: null,
     previewSequence: 0,
     previewPendingPoints: [],

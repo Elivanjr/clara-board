@@ -1,5 +1,6 @@
 import {ClaraAPI} from "./api.js";
 import {State} from "./state.js";
+import {initBoardCursors} from "./board-cursors.js";
 
 export function initBoard(app) {
   // Inicializa Canvas, sincronização, histórico e ferramentas da lousa.
@@ -10,6 +11,7 @@ export function initBoard(app) {
   const previewCtx = previewCanvas.getContext("2d");
   const shapeOverlayLayer = document.getElementById("shapeOverlayLayer");
   const viewport = document.getElementById("boardViewport");
+  const cursors = initBoardCursors();
   const HIT_ZONE = 11;
 
   function roundNorm(value) {
@@ -89,6 +91,10 @@ export function initBoard(app) {
     return {x: point.x * targetCanvas.width, y: point.y * targetCanvas.height};
   }
 
+  function operationLineWidth(operation, targetCanvas = canvas) {
+    return Math.max(1, operation.screen_size ? operation.size : operation.size * targetCanvas.width);
+  }
+
   function drawBrushStroke(operation, targetCtx = ctx, targetCanvas = canvas) {
     const points = operation.points.map((point) => toCanvasPoint(point, targetCanvas));
     if (!points.length) return;
@@ -98,7 +104,7 @@ export function initBoard(app) {
     targetCtx.globalCompositeOperation = eraser ? "destination-out" : "source-over";
     targetCtx.lineCap = "round";
     targetCtx.lineJoin = "round";
-    targetCtx.lineWidth = Math.max(1, operation.size * targetCanvas.width) * (eraser ? 3.5 : 1);
+    targetCtx.lineWidth = operationLineWidth(operation, targetCanvas) * (eraser ? 3.5 : 1);
 
     let strokeStyle = operation.color;
     if (gradient) {
@@ -135,7 +141,7 @@ export function initBoard(app) {
       const start = toCanvasPoint(operation.start);
       const end = toCanvasPoint(operation.end);
       ctx.save();
-      ctx.lineWidth = Math.max(1, operation.size * canvas.width);
+      ctx.lineWidth = operationLineWidth(operation, canvas);
       ctx.strokeStyle = operation.color;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -274,6 +280,7 @@ export function initBoard(app) {
     State.board.shapeDraft = null;
     State.board.liveStroke = null;
     clearBoardPreviews();
+    cursors.clear();
     ClaraAPI.socket = null;
     if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, "leaving room view");
   }
@@ -300,6 +307,8 @@ export function initBoard(app) {
         State.board.presenceRefreshTimer = setInterval(() => refreshRoomData(roomId), 5000);
       } else if (event.type === "board_preview") {
         receiveBoardPreview(event);
+      } else if (event.type === "board_cursor") {
+        cursors.receive(event);
       } else if (event.type === "board_operation") {
         const entry = event.operation;
         const incoming = entry.operation || {};
@@ -349,6 +358,10 @@ export function initBoard(app) {
     });
     State.board.socket = socket;
     socket.addEventListener("open", () => setConnIndicator("syncing"));
+  }
+
+  function sendBoardCursor(position, visible = true) {
+    cursors.send(position, visible);
   }
 
   function setConnIndicator(mode) {
@@ -577,7 +590,8 @@ export function initBoard(app) {
       tool: serializeBrushTool(),
       points,
       color: primaryColor(),
-      size: State.board.size / canvas.width
+      size: State.board.size,
+      screen_size: true
     };
     if (isGradientBrush()) {
       op.gradient = true;
@@ -652,7 +666,7 @@ export function initBoard(app) {
         drawBrushStroke(previewOp, previewCtx, previewCanvas);
       } else if (operation.tool === "eraser") {
         previewCtx.strokeStyle = "#F43F5E";
-        previewCtx.lineWidth = Math.max(1, operation.size * previewCanvas.width) * 3.5;
+        previewCtx.lineWidth = operationLineWidth(operation, previewCanvas) * 3.5;
         previewCtx.setLineDash([8, 6]);
         const points = preview.points.map((point) => toCanvasPoint(point, previewCanvas));
         if (points.length === 1) {
@@ -668,7 +682,7 @@ export function initBoard(app) {
       } else if (operation.tool === "shape") {
         const start = toCanvasPoint(operation.start, previewCanvas);
         const end = toCanvasPoint(operation.end, previewCanvas);
-        previewCtx.lineWidth = Math.max(1, operation.size * previewCanvas.width);
+        previewCtx.lineWidth = operationLineWidth(operation, previewCanvas);
         previewCtx.strokeStyle = operation.color;
         drawShape(operation.shape, start.x, start.y, end.x, end.y, previewCtx);
       }
@@ -1373,7 +1387,8 @@ export function initBoard(app) {
         color: primaryColor(),
         color_b: State.board.colorB,
         gradient: true,
-        size: State.board.size / canvas.width
+        size: State.board.size,
+        screen_size: true
       };
       State.board.previewPendingPoints.push(normalizedPoint(x, y));
       flushBrushPreview(true);
@@ -1403,12 +1418,20 @@ export function initBoard(app) {
         start: normalizedPoint(x, y),
         end: normalizedPoint(x, y),
         color: primaryColor(),
-        size: State.board.size / canvas.width
+        size: State.board.size,
+        screen_size: true
       });
     }
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    if (State.board.snapshotReady) {
+      const cursorPoint = getPos(e);
+      const rect = viewport.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        sendBoardCursor(normalizedPoint(cursorPoint.x, cursorPoint.y));
+      }
+    }
     if (activePointers.has(e.pointerId)) {
       activePointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
     }
@@ -1474,7 +1497,8 @@ export function initBoard(app) {
           start: normalizedPoint(State.board.startX, State.board.startY),
           end: normalizedPoint(x, y),
           color: primaryColor(),
-          size: State.board.size / canvas.width
+          size: State.board.size,
+          screen_size: true
         });
       }
     }
@@ -1536,7 +1560,8 @@ export function initBoard(app) {
         start: normalizedPoint(State.board.startX, State.board.startY),
         end: normalizedPoint(point.x, point.y),
         color: primaryColor(),
-        size: State.board.size / canvas.width
+        size: State.board.size,
+        screen_size: true
       }, clientId);
     } else {
       if (point && Math.hypot(point.x - State.board.lastPoint.x, point.y - State.board.lastPoint.y) >= 1.5 && State.board.pendingPoints.length < 4096) {
@@ -1550,7 +1575,8 @@ export function initBoard(app) {
         tool: serializeBrushTool(tool),
         points,
         color: primaryColor(),
-        size: State.board.size / canvas.width
+        size: State.board.size,
+        screen_size: true
       };
       emitBoardOperation(operation, clientId);
     }
@@ -1563,6 +1589,7 @@ export function initBoard(app) {
   canvas.addEventListener("pointerup", endStroke);
   canvas.addEventListener("pointercancel", endStroke);
   canvas.addEventListener("pointerleave", () => {
+    sendBoardCursor(null, false);
     if (State.board.tool === "select" && !State.board.isDrawing) {
       State.board.hoverShapeId = null;
       canvas.style.cursor = "default";
