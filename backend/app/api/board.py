@@ -26,13 +26,14 @@ router = APIRouter(prefix="/rooms", tags=["board"])
 HEX_COLOR = r"^#[0-9A-Fa-f]{6}$"
 BOARD_OPERATION_EVENT = "board.operation"
 BOARD_PREVIEW_EVENT = "board.preview"
+BOARD_CURSOR_EVENT = "board.cursor"
 
 
 async def broadcast_board_event(event: dict) -> None:
     """Forward distributed board events to sockets connected to this process."""
 
     event_type = event.get("type")
-    if event_type not in {BOARD_OPERATION_EVENT, BOARD_PREVIEW_EVENT}:
+    if event_type not in {BOARD_OPERATION_EVENT, BOARD_PREVIEW_EVENT, BOARD_CURSOR_EVENT}:
         return
     room_id = event.get("room_id")
     message = event.get("message")
@@ -54,6 +55,7 @@ class BrushOperation(BaseModel):
     points: list[Point] = Field(min_length=2, max_length=4096)
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    screen_size: bool = False
     gradient: bool = False
     color_b: str | None = Field(default=None, pattern=HEX_COLOR)
 
@@ -72,6 +74,7 @@ class ShapeOperation(BaseModel):
     end: Point
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    screen_size: bool = False
 
 
 class FillOperation(BaseModel):
@@ -118,6 +121,7 @@ class BrushPreviewOperation(BaseModel):
     points: list[Point] = Field(min_length=1, max_length=256)
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    screen_size: bool = False
     gradient: bool = False
     color_b: str | None = Field(default=None, pattern=HEX_COLOR)
 
@@ -136,6 +140,7 @@ class ShapePreviewOperation(BaseModel):
     end: Point
     color: str = Field(pattern=HEX_COLOR)
     size: float = Field(gt=0, le=64)
+    screen_size: bool = False
 
 
 BoardOperationInput = Annotated[
@@ -163,6 +168,13 @@ class BoardPreviewMessage(BaseModel):
     client_id: UUID
     sequence: int = Field(ge=0)
     operation: BoardPreviewInput
+
+
+class BoardCursorMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["board_cursor"]
+    position: Point | None = None
+    visible: bool = True
 
 
 def serialize_operation(row: BoardOperation) -> dict:
@@ -223,9 +235,11 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                 Participation.usuario_id == user_id,
             )
         )
-        if room is None or member is None:
+        user = db.get(User, user_id)
+        if room is None or member is None or user is None:
             await websocket.close(code=4403, reason="room access denied")
             return
+        user_name = user.nome
         rows = db.scalars(
             select(BoardOperation)
             .where(BoardOperation.sala_id == room_id)
@@ -270,6 +284,18 @@ async def room_board(websocket: WebSocket, room_id: int, token: str):
                     }
                     await presence.broadcast(room_id, preview_event)
                     event_bus.publish({"type": BOARD_PREVIEW_EVENT, "room_id": room_id, "message": preview_event})
+                    continue
+                if isinstance(payload, dict) and payload.get("type") == "board_cursor":
+                    cursor = BoardCursorMessage.model_validate(payload)
+                    cursor_event = {
+                        "type": "board_cursor",
+                        "usuario_id": user_id,
+                        "usuario_nome": user_name,
+                        "position": cursor.position.model_dump(mode="json") if cursor.position else None,
+                        "visible": cursor.visible and cursor.position is not None,
+                    }
+                    await presence.broadcast(room_id, cursor_event)
+                    event_bus.publish({"type": BOARD_CURSOR_EVENT, "room_id": room_id, "message": cursor_event})
                     continue
                 message = BoardMessage.model_validate(payload)
             except (json.JSONDecodeError, ValidationError):

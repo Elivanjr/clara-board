@@ -127,6 +127,34 @@ def test_board_previews_are_broadcast_live_and_only_final_operation_is_persisted
     assert history[0]["client_id"] == client_id
 
 
+def test_board_cursors_are_broadcast_without_persistence():
+    client = TestClient(app)
+    room, _admin, admin_token, member, member_token = room_with_member(client)
+
+    with client.websocket_connect(f"/rooms/{room['id']}/board?token={admin_token}") as admin_socket:
+        admin_socket.receive_json()
+        with client.websocket_connect(f"/rooms/{room['id']}/board?token={member_token}") as member_socket:
+            member_socket.receive_json()
+            admin_socket.receive_json()
+            member_socket.send_json({
+                "type": "board_cursor",
+                "position": {"x": 0.25, "y": 0.75},
+                "visible": True,
+            })
+            cursor_event = member_socket.receive_json()
+            assert cursor_event["type"] == "board_cursor"
+            assert cursor_event["usuario_nome"] == "board-member"
+            assert cursor_event["position"] == {"x": 0.25, "y": 0.75}
+            assert admin_socket.receive_json() == cursor_event
+
+            member_socket.send_json({"type": "board_cursor", "position": None, "visible": False})
+            hidden_event = member_socket.receive_json()
+            assert hidden_event["visible"] is False
+            assert admin_socket.receive_json() == hidden_event
+
+    assert client.get(f"/rooms/{room['id']}/board/operations", headers=member).json() == []
+
+
 def test_board_rejects_invalid_operation_without_persisting_it():
     client = TestClient(app)
     room, _admin, _admin_token, member, member_token = room_with_member(client)
