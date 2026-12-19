@@ -47,12 +47,16 @@ def test_chat_persists_history_broadcasts_and_isolates_members():
     assert client.get(f"/rooms/{room['id']}/chat/messages", headers=member).json()[0]["usuario_id"] > 0
 
 
-def test_chat_rejects_empty_long_and_emoji_messages_without_persisting():
+def test_chat_rejects_empty_and_long_messages_but_accepts_emoji():
     client = TestClient(app)
     room, _admin, admin_token, _member, _member_token = room_with_member(client)
     with client.websocket_connect(f"/rooms/{room['id']}/chat?token={admin_token}") as socket:
         assert socket.receive_json()["type"] == "chat_history"
-        for text in ("", "x" * 256, "mensagem 😀"):
+        for text in ("", "x" * 256):
             socket.send_json({"type": "chat_message", "texto": text})
             assert socket.receive_json() == {"type": "error", "detail": "invalid chat message"}
-    assert client.get(f"/rooms/{room['id']}/chat/messages", headers=_admin).json() == []
+        socket.send_json({"type": "chat_message", "texto": "mensagem 😀🎉"})
+        accepted = socket.receive_json()
+        assert accepted["type"] == "chat_message"
+        assert accepted["message"]["texto"] == "mensagem 😀🎉"
+    assert client.get(f"/rooms/{room['id']}/chat/messages", headers=_admin).json()[0]["texto"] == "mensagem 😀🎉"

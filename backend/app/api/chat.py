@@ -1,7 +1,5 @@
 """Persistent room chat over WebSocket."""
 
-import re
-
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
@@ -20,7 +18,6 @@ from app.services.presence import PRESENCE_CONNECTED, PRESENCE_DISCONNECTED
 from app.services.event_bus import event_bus
 
 router = APIRouter(prefix="/rooms", tags=["chat"])
-EMOJI_RE = re.compile("[\\U0001F000-\\U0001FAFF\\u2600-\\u27BF\\uFE0F\\u200D]")
 CHAT_EVENT = "chat.message"
 
 
@@ -130,7 +127,7 @@ async def room_chat(websocket: WebSocket, room_id: int, token: str = Query(...))
                 await websocket.send_json({"type": "error", "detail": "invalid chat message"})
                 continue
             text = message.texto.strip()
-            if not text or len(text) > 255 or EMOJI_RE.search(text):
+            if not text or len(text) > 255:
                 await websocket.send_json({"type": "error", "detail": "invalid chat message"})
                 continue
             db = SessionLocal()
