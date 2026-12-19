@@ -78,12 +78,12 @@
             </div>
 
             <section id="currentRoomSection" class="lobby-active-room hidden" aria-labelledby="currentRoomHeading">
-              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-                <div><span class="role-badge" id="currentRoomRoleBadge">Administrador</span><h2 id="currentRoomHeading" class="lobby-card-title" style="margin-top:6px;">Sala Ativa</h2></div>
-                <div>Código: <span class="code-badge" id="currentRoomCode">45b24020064b</span></div>
+              <div class="lobby-room-summary">
+                <div class="lobby-room-heading"><span class="role-badge" id="currentRoomRoleBadge">Adm. da sala</span><h2 id="currentRoomHeading" class="lobby-card-title">Sala Ativa</h2></div>
+                <div class="lobby-room-code">Código: <span class="code-badge" id="currentRoomCode">45b24020064b</span></div>
               </div>
-              <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:14px;">Capacidade: <strong style="color:#fff;" id="currentRoomCount">até 10</strong> participantes • <span id="currentRoomAdminLabel"></span></p>
-              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <p class="lobby-room-meta">Capacidade: <strong id="currentRoomCount">até 10</strong> participantes • <span id="currentRoomAdminLabel"></span></p>
+              <div class="lobby-room-actions">
                 <button type="button" class="btn btn-primary" id="btnOpenActiveRoom">Abrir sala colaborativa</button>
                 <button type="button" class="btn btn-secondary hidden" id="btnLobbyEditRoom">Editar nome da sala</button>
                 <button type="button" class="btn btn-danger hidden" id="btnLobbyDeleteRoom">Excluir sala permanentemente</button>

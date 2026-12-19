@@ -1,6 +1,8 @@
 import {State} from "./state.js";
 
 export function initBoardElements(app) {
+  const BOARD_WIDTH = 1024;
+  const BOARD_HEIGHT = 576;
   const {canvas, ctx, emitBoardOperation, normalizedPoint, createClientId, showToast} = app;
   const layer = document.getElementById("flashcardsLayer");
   const addFlashcardBtn = document.getElementById("btnAddFlashcard");
@@ -705,9 +707,9 @@ export function initBoardElements(app) {
 
     try {
       const out = document.createElement("canvas");
-      const scale = Math.max(1, Math.min(1280 / canvas.width, 1280 / canvas.height));
-      const exportWidth = Math.round(canvas.width * scale);
-      const exportHeight = Math.round(canvas.height * scale);
+      const scale = 1;
+      const exportWidth = BOARD_WIDTH;
+      const exportHeight = BOARD_HEIGHT;
       const scaleX = scale;
       const scaleY = scale;
       out.width = exportWidth;

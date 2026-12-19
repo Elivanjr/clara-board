@@ -136,9 +136,12 @@ export function initRooms(app) {
       renderRoom();
       requestAnimationFrame(() => {
         if (window.innerWidth <= 960) {
-          document.querySelector("#view-room .workspace")?.classList.remove("sidebar-collapsed");
+          document.querySelector("#view-room .workspace")?.classList.add("sidebar-collapsed");
           setMobileTab("board");
-          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "true");
+          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "false");
+        } else {
+          document.querySelector("#view-room .workspace")?.classList.add("sidebar-collapsed");
+          document.getElementById("btnToggleChat")?.setAttribute("aria-expanded", "false");
         }
         const isMobile = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 960;
         if (isMobile && window.matchMedia("(orientation: portrait)").matches) {
@@ -274,7 +277,7 @@ export function initRooms(app) {
     if (hasRoom) {
       const admin = isAdmin();
       const badge = document.getElementById("currentRoomRoleBadge");
-      badge.textContent = admin ? "Administrador da sala" : "Participante";
+      badge.textContent = admin ? "Adm. da sala" : "Participante";
       badge.className = "role-badge " + (admin ? "role-admin" : "role-member");
 
       document.getElementById("currentRoomHeading").textContent = State.room.name;
@@ -441,6 +444,7 @@ export function initRooms(app) {
   });
   async function enterApprovedRoom() {
     if (!State.pendingRequest) return;
+    enterMobileLandscapeFullscreen();
     const roomData = await ClaraAPI.lookupRoom(State.pendingRequest.code);
     State.room = ClaraAPI.mapRoom(roomData, State.user, null);
     State.room.participants = await ClaraAPI.listParticipants(roomData.id);
@@ -452,6 +456,7 @@ export function initRooms(app) {
   }
 
   document.getElementById("btnEnterApprovedRoom").addEventListener("click", async () => {
+    enterMobileLandscapeFullscreen();
     try {
       await enterApprovedRoom();
     } catch (error) {

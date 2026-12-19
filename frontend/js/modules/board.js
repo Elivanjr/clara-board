@@ -4,6 +4,8 @@ import {initBoardCursors} from "./board-cursors.js";
 
 export function initBoard(app) {
   // Inicializa Canvas, sincronização, histórico e ferramentas da lousa.
+  const BOARD_WIDTH = 1024;
+  const BOARD_HEIGHT = 576;
   const {showToast, isAdmin} = app;
   const canvas = document.getElementById("drawingCanvas");
   const ctx = canvas.getContext("2d", {willReadFrequently: true});
@@ -37,15 +39,13 @@ export function initBoard(app) {
   function resizeCanvasPreserve() {
     const rect = canvas.parentElement.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
-    const boardChanged = canvas.width !== width || canvas.height !== height;
-    const previewChanged = previewCanvas.width !== width || previewCanvas.height !== height;
+    const boardChanged = canvas.width !== BOARD_WIDTH || canvas.height !== BOARD_HEIGHT;
+    const previewChanged = previewCanvas.width !== BOARD_WIDTH || previewCanvas.height !== BOARD_HEIGHT;
     if (!boardChanged && !previewChanged) return;
-    canvas.width = width;
-    canvas.height = height;
-    previewCanvas.width = width;
-    previewCanvas.height = height;
+    canvas.width = BOARD_WIDTH;
+    canvas.height = BOARD_HEIGHT;
+    previewCanvas.width = BOARD_WIDTH;
+    previewCanvas.height = BOARD_HEIGHT;
     if (boardChanged) renderBoardFromHistory();
     else renderBoardPreviews();
   }
