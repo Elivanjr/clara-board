@@ -3,7 +3,7 @@ import {State} from "./state.js";
 
 export function initChat(app) {
   // Inicializa histórico, validação e comunicação do chat.
-  const {containsEmoji, escapeHtml, getInitials} = app;
+  const {escapeHtml, getInitials} = app;
   const chatInput = document.getElementById("chatInput");
   const chatCounter = document.getElementById("chatCharCounter");
   const chatErr = document.getElementById("chatErrorMsg");
@@ -105,11 +105,7 @@ export function initChat(app) {
     chatCounter.classList.toggle("near", len >= 220 && len <= 255);
     chatCounter.classList.toggle("over", len > 255);
 
-    if (containsEmoji(chatInput.value)) {
-      chatErr.textContent = "Emojis não são permitidos no chat.";
-      chatErr.classList.remove("hidden");
-      chatInput.setAttribute("aria-invalid", "true");
-    } else if (len > 255) {
+    if (len > 255) {
       chatErr.textContent = "Limite máximo de 255 caracteres excedido.";
       chatErr.classList.remove("hidden");
       chatInput.setAttribute("aria-invalid", "true");
@@ -136,12 +132,6 @@ export function initChat(app) {
       chatErr.classList.remove("hidden");
       return;
     }
-    if (containsEmoji(raw)) {
-      chatErr.textContent = "Emojis não são permitidos. Use apenas texto.";
-      chatErr.classList.remove("hidden");
-      return;
-    }
-
     const btn = document.getElementById("btnChatSend");
     btn.disabled = true;
     try {
