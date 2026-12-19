@@ -576,8 +576,7 @@ mensagens permanecem armazenadas enquanto a sala existir.
 mensagens de uma sala não podem ser acessadas por participantes de outra
 sala.
 - RN35: cada mensagem pode conter até 255 caracteres.
-- RN36: o
-chat não permite o envio de emojis.
+- RN36: o chat permite o envio de emojis.
 - RN37: mensagens não podem ser
 editadas ou excluídas pelos participantes.
 - RN38: o histórico é
@@ -683,7 +682,7 @@ caracteres.**
 | RN33 | As mensagens permanecem armazenadas enquanto a sala existir. |
 | RN34 | Mensagens de uma sala não podem ser acessadas por participantes de outra sala. |
 | RN35 | Cada mensagem pode conter até 255 caracteres. |
-| RN36 | O chat não permite o envio de emojis. |
+| RN36 | O chat permite o envio de emojis. |
 | RN37 | Mensagens não podem ser editadas ou excluídas pelos participantes. |
 | RN38 | O histórico é apresentado em rolagem contínua. |
 | RN39 | Não há indicação específica de mensagens não recebidas ou de participantes desconectados. |
